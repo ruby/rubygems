@@ -234,6 +234,20 @@ class TestGemRemoteFetcher < Gem::TestCase
     assert_equal a1_data, Gem.read_binary(@a1.cache_file)
   end
 
+  def test_download_with_other_checksum
+    a1_data = Gem.read_binary @a1_gem
+
+    fetcher = Gem::RemoteFetcher.fetcher
+    fetcher.define_singleton_method(:fetch_path) {|*| a1_data }
+
+    e = assert_raise Gem::RemoteFetcher::FetchError do
+      fetcher.download(@a1, "http://gems.example.com", checksum: "0" * 64)
+    end
+
+    assert_equal "SHA256 checksum mismatch for a-1.gem (http://gems.example.com/gems/a-1.gem)", e.message
+    assert_path_not_exist @a1.cache_file
+  end
+
   def test_download_local
     omit "doesn't work if tempdir has +" if @tempdir.include?("+")
     FileUtils.mv @a1_gem, @tempdir

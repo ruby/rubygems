@@ -115,7 +115,8 @@ class Gem::RemoteFetcher
   # always replaced.
   #
   # A cached copy whose SHA256 digest differs from +checksum+, the one the
-  # source publishes for the gem, is downloaded again.
+  # source publishes for the gem, is downloaded again, and a download that
+  # differs from it raises Gem::RemoteFetcher::FetchError.
 
   def download(spec, source_uri, install_dir = Gem.dir, checksum: nil)
     gem_file_name = File.basename spec.cache_file
@@ -178,6 +179,11 @@ class Gem::RemoteFetcher
           remote_gem_path = source_uri + "gems/#{alternate_name}"
 
           cache_update_path remote_gem_path, local_gem_path
+        end
+
+        if checksum && sha256(local_gem_path) != checksum
+          FileUtils.rm_f local_gem_path
+          raise FetchError.new("SHA256 checksum mismatch for #{gem_file_name}", remote_gem_path)
         end
       end
     when "file" then
