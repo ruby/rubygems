@@ -281,9 +281,9 @@ class Gem::Source
   # Downloads +spec+ and writes it to +dir+.  See also
   # Gem::RemoteFetcher#download.
 
-  def download(spec, dir = Dir.pwd)
+  def download(spec, dir = Dir.pwd, checksum: nil)
     fetcher = Gem::RemoteFetcher.fetcher
-    fetcher.download spec, uri.to_s, dir
+    fetcher.download spec, uri.to_s, dir, checksum: checksum
   end
 
   def pretty_print(q) # :nodoc:

@@ -113,8 +113,11 @@ class Gem::RemoteFetcher
   # Moves the gem +spec+ from +source_uri+ to the cache dir unless it is
   # already there.  If the source_uri is local the gem cache dir copy is
   # always replaced.
+  #
+  # A cached copy whose SHA256 digest differs from +checksum+, the one the
+  # source publishes for the gem, is downloaded again.
 
-  def download(spec, source_uri, install_dir = Gem.dir)
+  def download(spec, source_uri, install_dir = Gem.dir, checksum: nil)
     gem_file_name = File.basename spec.cache_file
 
     source_uri = Gem::Uri.new(source_uri)
@@ -151,9 +154,13 @@ class Gem::RemoteFetcher
     # REFACTOR: be sure to clean up fake fetcher when you do this... cleaner
     case scheme
     when *REMOTE_SCHEMES then
-      if File.exist? local_gem_path
+      if File.exist?(local_gem_path) && (checksum.nil? || sha256(local_gem_path) == checksum)
         verbose "Using local gem #{local_gem_path}"
       else
+        # cache_update_path would send the mtime of a mismatched copy as
+        # If-Modified-Since and keep that copy on a 304.
+        FileUtils.rm_f local_gem_path
+
         begin
           verbose "Downloading gem #{gem_file_name} to #{cache_dir}"
 
@@ -365,6 +372,11 @@ class Gem::RemoteFetcher
     end
 
     File.writable?(cache_dir)
+  end
+
+  def sha256(path)
+    require "digest"
+    Digest::SHA256.file(path).hexdigest
   end
 
   def atomic_copy(source_path, destination_path)
