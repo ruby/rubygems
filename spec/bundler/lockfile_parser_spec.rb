@@ -163,6 +163,21 @@ RSpec.describe Bundler::LockfileParser do
       include_examples "parsing"
     end
 
+    context "when $/ is nil" do
+      around do |example|
+        separator = $/
+        $/ = nil
+        example.run
+      ensure
+        verbose = $VERBOSE
+        $VERBOSE = nil
+        $/ = separator
+        $VERBOSE = verbose
+      end
+
+      include_examples "parsing"
+    end
+
     context "when a spec has a content address" do
       let(:lockfile_contents) do
         <<~L

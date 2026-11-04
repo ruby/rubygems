@@ -136,8 +136,8 @@ module Bundler
         )
       end
 
-      lockfile.each_line do |raw_line|
-        line = raw_line.chomp
+      lockfile.each_line("\n") do |raw_line|
+        line = raw_line.chomp("\n")
         next @pos.advance!(raw_line) if line.match?(/\A\s*\z/)
 
         if SOURCE.include?(line)
