@@ -154,7 +154,7 @@ module Bundler
 
         original_path = path
         path = Pathname.new(path)
-        path = path.expand_path(Bundler.root) unless path.relative?
+        path = path.expand_path(Bundler.root) if path.relative?
 
         unless branch || Bundler.settings[:disable_local_branch_check]
           raise GitError, "Cannot use local override for #{name} at #{path} because " \

@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "tmpdir"
+
 RSpec.describe Bundler::Source::Git do
   before do
     allow(Bundler).to receive(:root) { Pathname.new("root") }
@@ -173,6 +175,41 @@ RSpec.describe Bundler::Source::Git do
       expect(spec.name).to eq("bar")
       expect(spec.loaded_from).to eq(tmp("bar/bar.gemspec").to_s)
       expect(spec.full_gem_path).to eq(tmp("bar").to_s)
+    end
+  end
+
+  describe "#local_override!" do
+    let(:options) do
+      { "uri" => uri, "branch" => "main", "name" => "foo" }
+    end
+
+    before do
+      allow(Bundler::Source::Git::GitProxy).to receive(:new).and_wrap_original do |method, *args|
+        proxy = method.call(*args)
+        allow(proxy).to receive(:current_branch).and_return("main")
+        proxy
+      end
+    end
+
+    it "expands a relative path against Bundler.root" do
+      root = Pathname.new(Dir.mktmpdir)
+      repo = root.join("vendor/foo")
+      repo.mkpath
+      allow(Bundler).to receive(:root).and_return(root)
+
+      Dir.chdir(Dir.mktmpdir) do
+        expect(subject.local_override!("vendor/foo")).to be_nil
+      end
+
+      expect(subject.install_path).to eq(repo)
+    end
+
+    it "leaves an absolute path unchanged" do
+      repo = Pathname.new(Dir.mktmpdir)
+      allow(Bundler).to receive(:root).and_return(Pathname.new(Dir.mktmpdir))
+
+      expect(subject.local_override!(repo.to_s)).to be_nil
+      expect(subject.install_path).to eq(repo)
     end
   end
 end
