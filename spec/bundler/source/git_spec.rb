@@ -150,6 +150,47 @@ RSpec.describe Bundler::Source::Git do
     end
   end
 
+  describe "#local_override!" do
+    let(:options) do
+      { "uri" => uri, "branch" => "main" }
+    end
+
+    before do
+      allow(Bundler).to receive(:root).and_return(tmp)
+      allow(Bundler.settings).to receive(:[]).and_call_original
+      allow(Bundler.settings).to receive(:[]).with(:disable_local_branch_check).and_return(true)
+      allow(Bundler.settings).to receive(:[]).with(:disable_local_revision_check).and_return(true)
+    end
+
+    it "expands a relative local override path against Bundler.root, not the current directory" do
+      override_dir = tmp("override/relative")
+      FileUtils.mkdir_p(override_dir)
+
+      # Run from a subdirectory so Dir.pwd differs from Bundler.root.
+      subdir = tmp("subdir")
+      FileUtils.mkdir_p(subdir)
+
+      Dir.chdir(subdir) do
+        expect(subject.send(:local_override!, "override/relative")).to eq true
+      end
+
+      expect(subject.instance_variable_get(:@cache_path)).to eq(override_dir)
+    end
+
+    it "expands a tilde local override path to an absolute path" do
+      home = tmp("home")
+      FileUtils.mkdir_p(home)
+      override_dir = home.join("tildegem")
+      FileUtils.mkdir_p(override_dir)
+
+      allow(Dir).to receive(:home).and_return(home.to_s)
+      allow(File).to receive(:expand_path).and_call_original
+
+      expect(subject.send(:local_override!, "~/tildegem")).to eq true
+      expect(subject.instance_variable_get(:@cache_path)).to eq(override_dir)
+    end
+  end
+
   describe "#load_gemspec" do
     let(:options) do
       { "uri" => uri, "revision" => "123abc" }
