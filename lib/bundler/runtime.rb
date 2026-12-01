@@ -143,6 +143,8 @@ module Bundler
         end
       end
 
+      cache_locked_bundler(cache_path)
+
       SharedHelpers.glob_files_in_dir("*/.git", cache_path.to_s).each do |git_dir|
         FileUtils.rm_rf(git_dir)
         FileUtils.touch(File.expand_path("../.bundlecache", git_dir))
@@ -297,11 +299,35 @@ module Bundler
       end
     end
 
+    # The bundler that runs `bundle cache` need not be the one the lockfile
+    # pins, so cache the locked one, which is what SelfManager switches to.
+    def cache_locked_bundler(cache_path)
+      version = locked_bundler_version
+      return if version.nil? || version.to_s.end_with?(".dev")
+
+      file_name = "bundler-#{version}.gem"
+      return if File.exist?(File.join(cache_path, file_name))
+
+      gem_path = Bundler.rubygems.find_bundler(version)&.cache_file
+      return unless gem_path && File.exist?(gem_path)
+
+      Bundler.ui.info "  * #{file_name}"
+      FileUtils.cp(gem_path, cache_path)
+    end
+
+    def locked_bundler_version
+      version = LockfileParser.bundled_with
+      Gem::Version.new(version) if version && Gem::Version.correct?(version)
+    end
+
     def prune_gem_cache(resolve, cache_path)
       cached = SharedHelpers.glob_files_in_dir("*.gem", cache_path.to_s)
+      locked_bundler = locked_bundler_version
 
       cached = cached.delete_if do |path|
         spec = Bundler.rubygems.spec_from_gem path
+
+        next true if spec.name == "bundler" && spec.version == locked_bundler
 
         resolve.any? do |s|
           s.name == spec.name && s.version == spec.version && !s.source.is_a?(Bundler::Source::Git)

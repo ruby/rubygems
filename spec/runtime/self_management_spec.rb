@@ -153,6 +153,26 @@ RSpec.describe "Self management" do
       expect(out).to eq(current_version)
     end
 
+    it "caches the locked version with bundle cache" do
+      lockfile_bundled_with(previous_minor)
+
+      bundle_config "path vendor/bundle"
+      bundle "install"
+      bundle "cache"
+      expect(bundled_app("vendor/cache/bundler-#{previous_minor}.gem")).to exist
+      expect(bundled_app("vendor/cache/bundler-#{current_version}.gem")).not_to exist
+    end
+
+    it "keeps the cached locked version when another bundler runs bundle cache" do
+      lockfile_bundled_with(previous_minor)
+
+      bundle_config "path vendor/bundle"
+      bundle "install"
+      bundle "cache"
+      bundle "cache", env: { "BUNDLER_VERSION" => current_version }
+      expect(bundled_app("vendor/cache/bundler-#{previous_minor}.gem")).to exist
+    end
+
     it "shows a discrete message if locked bundler does not exist" do
       missing_minor = "#{current_version[0]}.999.999"
 
