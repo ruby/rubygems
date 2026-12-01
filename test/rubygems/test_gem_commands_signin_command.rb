@@ -247,7 +247,7 @@ class TestGemCommandsSigninCommand < Gem::TestCase
     api_key   = "1234"
     fetcher   = Gem::RemoteFetcher.fetcher
 
-    key_name_ui = Gem::MockGemUi.new "#{email}\n#{password}\ntest-key\n\ny\n\n\n\n\n\ngem\n"
+    key_name_ui = Gem::MockGemUi.new "#{email}\n#{password}\ntest-key\ny\n\n\ny\n\n\n\n\ngem\n"
     util_capture(key_name_ui, nil, api_key, fetcher) { @cmd.execute }
 
     assert_match "Enter the name of the gem you want to scope this key to.", key_name_ui.output
@@ -261,7 +261,7 @@ class TestGemCommandsSigninCommand < Gem::TestCase
     api_key   = "1234"
     fetcher   = Gem::RemoteFetcher.fetcher
 
-    key_name_ui = Gem::MockGemUi.new "#{email}\n#{password}\ntest-key\n\n\ny\n\n\n\n\ngem\n"
+    key_name_ui = Gem::MockGemUi.new "#{email}\n#{password}\ntest-key\ny\n\n\n\ny\n\n\n\ngem\n"
     util_capture(key_name_ui, nil, api_key, fetcher) { @cmd.execute }
 
     assert_match "Enter the name of the gem you want to scope this key to.", key_name_ui.output
@@ -275,7 +275,7 @@ class TestGemCommandsSigninCommand < Gem::TestCase
     api_key   = "1234"
     fetcher   = Gem::RemoteFetcher.fetcher
 
-    key_name_ui = Gem::MockGemUi.new "#{email}\n#{password}\ntest-key\n\n\n\ny\n\n\n\ngem\n"
+    key_name_ui = Gem::MockGemUi.new "#{email}\n#{password}\ntest-key\ny\n\n\n\n\ny\n\n\ngem\n"
     util_capture(key_name_ui, nil, api_key, fetcher) { @cmd.execute }
 
     assert_match "Enter the name of the gem you want to scope this key to.", key_name_ui.output
@@ -289,7 +289,7 @@ class TestGemCommandsSigninCommand < Gem::TestCase
     api_key   = "1234"
     fetcher   = Gem::RemoteFetcher.fetcher
 
-    key_name_ui = Gem::MockGemUi.new "#{email}\n#{password}\ntest-key\n\n\n\n\ny\n\n\ngem\n"
+    key_name_ui = Gem::MockGemUi.new "#{email}\n#{password}\ntest-key\ny\n\n\n\n\n\ny\n\ngem\n"
     util_capture(key_name_ui, nil, api_key, fetcher) { @cmd.execute }
 
     assert_match "Enter the name of the gem you want to scope this key to.", key_name_ui.output
@@ -303,7 +303,7 @@ class TestGemCommandsSigninCommand < Gem::TestCase
     api_key   = "1234"
     fetcher   = Gem::RemoteFetcher.fetcher
 
-    key_name_ui = Gem::MockGemUi.new "#{email}\n#{password}\ntest-key\ny\n\n\n\n\n\n\ngem\n"
+    key_name_ui = Gem::MockGemUi.new "#{email}\n#{password}\ntest-key\ny\n\ny\n\n\n\n\n\ngem\n"
     util_capture(key_name_ui, nil, api_key, fetcher) { @cmd.execute }
 
     refute_match "Enter the name of the gem you want to scope this key to.", key_name_ui.output
@@ -319,7 +319,7 @@ class TestGemCommandsSigninCommand < Gem::TestCase
     api_key   = "1234"
     fetcher   = Gem::RemoteFetcher.fetcher
 
-    key_name_ui = Gem::MockGemUi.new "#{email}\n#{password}\ntest-key\n\ny\n\n\n\n\n\ngem\n"
+    key_name_ui = Gem::MockGemUi.new "#{email}\n#{password}\ntest-key\ny\n\n\ny\n\n\n\n\ngem\n"
     util_capture(key_name_ui, host, api_key, fetcher) { @cmd.execute }
 
     assert_match "Enter the name of the gem you want to scope this key to.", key_name_ui.output
