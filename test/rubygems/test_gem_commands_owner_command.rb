@@ -529,7 +529,7 @@ EOF
     ]
     @cmd.handle_options %W[--add some@example freewill]
 
-    @stub_ui = Gem::MockGemUi.new "some@mail.com\npass\n"
+    @stub_ui = Gem::MockGemUi.new "some@mail.com\npass\n\n"
 
     server = Gem::MockTCPServer.new
 
