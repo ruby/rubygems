@@ -623,7 +623,7 @@ module Bundler
             # fork so the CLI's vendored Thor stays out of the parent.
             require_relative "bundler/friendly_errors"
 
-            with_friendly_errors(&do_install)
+            settings.temporary(version: "system") { with_friendly_errors(&do_install) } # restarting with the locked bundler would run the program twice
             exit_status = 0
           rescue SystemExit => e
             exit_status = e.status
