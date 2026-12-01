@@ -283,7 +283,14 @@ class Gem::Source
 
   def download(spec, dir = Dir.pwd, checksum: nil)
     fetcher = Gem::RemoteFetcher.fetcher
-    fetcher.download spec, uri.to_s, dir, checksum: checksum
+
+    # Plugins that replace Gem::RemoteFetcher#download still take three
+    # arguments, so the keyword goes only where there is a checksum to check.
+    if checksum
+      fetcher.download spec, uri.to_s, dir, checksum: checksum
+    else
+      fetcher.download spec, uri.to_s, dir
+    end
   end
 
   def pretty_print(q) # :nodoc:
