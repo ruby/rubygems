@@ -110,6 +110,11 @@ RSpec.describe "bundle install with specific platforms" do
       expect(out).not_to include("Fetching sass-embedded")
       expect(the_bundle).not_to include_gems "sass-embedded 1.72.0"
       expect(lockfile).to eq(original_lockfile)
+
+      bundle "lock --normalize-platforms", env: { "BUNDLE_FROZEN" => "false" }
+      bundle "install"
+
+      expect(the_bundle).to include_gem("sass-embedded 1.72.0 x86_64-darwin-15")
     end
   end
 
