@@ -697,6 +697,38 @@ RSpec.describe "bundle exec" do
     expect(out.lines.last.chomp).to eq("0.0.1")
   end
 
+  it "removes the temporary home directory used by an automatic bundle install" do
+    skip "requires Process.fork" unless Process.respond_to?(:fork)
+
+    tmpdir = tmp("auto_install_tmpdir")
+    FileUtils.mkdir_p(tmpdir)
+
+    gemfile <<-G
+      source "https://gem.repo1"
+      gem "myrack", "0.9.1"
+    G
+
+    bundle_config "auto_install 1"
+    bundle "exec myrackup", artifice: "compact_index", env: { "HOME" => tmp("missing_home").to_s, "TMPDIR" => tmpdir.to_s }
+    expect(out).to include("Installing myrack 0.9.1")
+    expect(err).to include("as your home directory temporarily")
+    expect(tmpdir.children.map {|path| path.basename.to_s }.grep(/\Abundler/)).to be_empty
+  end
+
+  it "doesn't create a temporary home for an automatic bundle install when BUNDLE_USER_HOME is set" do
+    skip "requires Process.fork" unless Process.respond_to?(:fork)
+
+    gemfile <<-G
+      source "https://gem.repo1"
+      gem "myrack", "0.9.1"
+    G
+
+    bundle_config "auto_install 1"
+    bundle "exec myrackup", artifice: "compact_index", env: { "HOME" => tmp("missing_home").to_s, "BUNDLE_USER_HOME" => tmp("user_home").to_s }
+    expect(out).to include("Installing myrack 0.9.1")
+    expect(err).not_to include("as your home directory temporarily")
+  end
+
   describe "with gems bundled via :path with invalid gemspecs" do
     it "outputs the gemspec validation errors" do
       skip "https://github.com/ruby/rubygems/issues/3351" if mswin?

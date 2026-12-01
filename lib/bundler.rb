@@ -616,7 +616,12 @@ module Bundler
 
         # exit! keeps the program's at_exit hooks out of the child. A failure installs again in process to raise it.
         pid = Process.fork do
-          settings.temporary(version: "system", &do_install) # restarting with the locked bundler would run the program twice
+          @tmp_home_path = nil
+          begin
+            settings.temporary(version: "system", &do_install) # restarting with the locked bundler would run the program twice
+          ensure
+            rm_rf(@tmp_home_path) # its at_exit removal doesn't run in the child
+          end
           $stdout.flush
           $stderr.flush
           exit!(true)
@@ -709,7 +714,7 @@ module Bundler
       SharedHelpers.filesystem_access(Dir.tmpdir) do
         path = Bundler.tmp
         at_exit { Bundler.rm_rf(path) }
-        path
+        @tmp_home_path = path
       end
     end
 
