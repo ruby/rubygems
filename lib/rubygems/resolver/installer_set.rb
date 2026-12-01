@@ -33,6 +33,12 @@ class Gem::Resolver::InstallerSet < Gem::Resolver::Set
   attr_accessor :force # :nodoc:
 
   ##
+  # Messages explaining why a newer version of a gem in the always_install
+  # list was skipped in favor of an older one.
+
+  attr_reader :fallback_messages # :nodoc:
+
+  ##
   # Creates a new InstallerSet that will look for gems in +domain+.
 
   def initialize(domain)
@@ -49,6 +55,7 @@ class Gem::Resolver::InstallerSet < Gem::Resolver::Set
     @local_source        = Gem::Source::Local.new
     @remote_set          = Gem::Resolver::BestSet.new
     @force               = false
+    @fallback_messages   = []
     @specs               = {}
   end
 
@@ -92,6 +99,11 @@ class Gem::Resolver::InstallerSet < Gem::Resolver::Set
         ensure_required_ruby_version_met(newest.spec)
         ensure_required_rubygems_version_met(newest.spec)
       else
+        unless found_matching_metadata.version == newest.version
+          @fallback_messages << "#{unmet_requirement_message(newest.spec)} " \
+                                "Installing #{found_matching_metadata.full_name} instead."
+        end
+
         newest = found_matching_metadata
       end
     end
@@ -258,6 +270,10 @@ class Gem::Resolver::InstallerSet < Gem::Resolver::Set
     if message = required_rubygems_version_message(spec)
       raise Gem::RuntimeRequirementNotMetError, message
     end
+  end
+
+  def unmet_requirement_message(spec) # :nodoc:
+    required_ruby_version_message(spec) || required_rubygems_version_message(spec)
   end
 
   def required_ruby_version_message(spec) # :nodoc:
