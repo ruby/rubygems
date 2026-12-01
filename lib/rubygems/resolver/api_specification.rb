@@ -155,12 +155,19 @@ class Gem::Resolver::APISpecification < Gem::Resolver::Specification
     Gem::Cooldown.parse_created_at(value)
   end
 
-  # Only a SHA256 hex digest can be compared with the gem file, so any other
-  # value is ignored as if the source published no checksum.
+  # The SHA256 comes as hex, or as base64 from rubygems-generate_index. Any
+  # other value is ignored as if the source published no checksum.
 
   def parse_checksum(value)
     value = value.first if value.is_a?(Array)
+    return unless value
 
-    value.downcase.freeze if value&.match?(/\A\h{64}\z/)
+    if value.match?(/\A\h{64}\z/)
+      value.downcase.freeze
+    elsif value.match?(%r{\A[-\w+/]{43}=\z})
+      value.tr("-_", "+/").unpack1("m0").unpack1("H*").freeze
+    end
+  rescue ArgumentError
+    nil
   end
 end

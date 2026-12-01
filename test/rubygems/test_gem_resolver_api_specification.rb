@@ -206,10 +206,27 @@ class TestGemResolverAPISpecification < Gem::TestCase
     assert_equal checksum.downcase, spec.checksum
   end
 
-  def test_initialize_checksum_not_sha256_hex
+  def test_initialize_checksum_base64
+    set = Gem::Resolver::APISet.new
+    base64 = Digest::SHA256.base64digest("rails-3.0.3.gem")
+
+    [base64, base64.tr("+/", "-_")].each do |checksum|
+      data = {
+        name: "rails",
+        number: "3.0.3",
+        suffix: "ruby",
+        dependencies: [],
+        requirements: { checksum: [checksum] },
+      }
+
+      assert_equal Digest::SHA256.hexdigest("rails-3.0.3.gem"), Gem::Resolver::APISpecification.new(set, data).checksum, checksum
+    end
+  end
+
+  def test_initialize_checksum_not_sha256
     set = Gem::Resolver::APISet.new
 
-    [[], [""], ["q83vEjRWeJA="]].each do |checksum|
+    [[], [""], ["q83vEjRWeJA="], ["#{"A" * 42}B="]].each do |checksum|
       data = {
         name: "rails",
         number: "3.0.3",
