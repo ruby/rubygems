@@ -896,7 +896,8 @@ module Bundler
       raise ProductionError, "Your lockfile has no checksum for #{unchecksummed_specs.map(&:full_name).join(", ")}, " \
                              "which would be installed in place of the generic ruby version it locks, " \
                              "but frozen mode is set.\n\n" \
-                             "Run `bundle lock --normalize-platforms` elsewhere and add the updated Gemfile.lock to version control."
+                             "Run `bundle lock --add-platform #{unchecksummed_specs.map(&:platform).uniq.join(" ")}` elsewhere " \
+                             "and add the updated Gemfile.lock to version control."
     end
 
     def reresolve_without(incomplete_specs)
