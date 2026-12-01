@@ -182,7 +182,7 @@ RSpec.describe Bundler::Source::Git::GitProxy do
         Bundler.settings.temporary("github.com" => "user:#{secret}") do
           expect { git_proxy.checkout }.to raise_error(Bundler::Source::Git::GitCommandError) do |error|
             expect(error.message).not_to include("s3cr3t")
-            expect(error.message).to include(redacted_uri)
+            expect(error.command).to include(redacted_uri)
           end
         end
 
@@ -196,7 +196,7 @@ RSpec.describe Bundler::Source::Git::GitProxy do
         it "redacts them from failed commands and retries" do
           expect { git_proxy.checkout }.to raise_error(Bundler::Source::Git::GitCommandError) do |error|
             expect(error.message).not_to include("s3cr3t")
-            expect(error.message).to include(redacted_uri)
+            expect(error.command).to include(redacted_uri)
           end
 
           expect(warnings).to include(a_string_starting_with("Retrying `git clone"))
