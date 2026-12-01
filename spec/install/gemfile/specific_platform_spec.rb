@@ -113,7 +113,7 @@ RSpec.describe "bundle install with specific platforms" do
         expect(err).to include("Your lockfile has no checksum for sass-embedded-1.72.0-x86_64-darwin-15")
         expect(err).to include("bundle lock --add-platform x86_64-darwin-15")
         expect(out).not_to include("Fetching sass-embedded")
-        expect(the_bundle).not_to include_gems "sass-embedded 1.72.0"
+        expect(Dir[default_bundle_path("gems", "sass-embedded-*").to_s]).to be_empty
         expect(lockfile).to eq(original_lockfile)
 
         bundle "lock --add-platform x86_64-darwin-15"

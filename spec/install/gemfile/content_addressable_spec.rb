@@ -571,7 +571,7 @@ RSpec.describe "bundle install with content-addressable gems", :compact_index, r
         expect(last_command).to be_failure
         expect(err).to include("Your lockfile has no checksum for mygem-1.0-#{current_address}")
         expect(out).not_to include("Fetching mygem")
-        expect(the_bundle).not_to include_gems "mygem 1.0"
+        expect(Dir[default_bundle_path("gems", "mygem-*").to_s]).to be_empty
         expect(lockfile).to eq(original_lockfile)
       end
     end
