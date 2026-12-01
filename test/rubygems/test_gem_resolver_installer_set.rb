@@ -60,6 +60,23 @@ class TestGemResolverInstallerSet < Gem::TestCase
                  set.fallback_messages
   end
 
+  def test_add_always_install_required_ruby_version_platform_fallback
+    spec_fetcher do |fetcher|
+      fetcher.download "a", 2
+      fetcher.download "a", 2 do |s|
+        s.required_ruby_version = "= 1.4.6"
+        s.platform = Gem::Platform.local
+      end
+    end
+
+    set = Gem::Resolver::InstallerSet.new :both
+
+    set.add_always_install dep("a")
+
+    assert_equal %w[a-2], set.always_install.map(&:full_name)
+    assert_empty set.fallback_messages
+  end
+
   def test_add_always_install_required_ruby_version_force
     spec_fetcher do |fetcher|
       fetcher.download "a", 1
