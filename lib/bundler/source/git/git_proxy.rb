@@ -486,7 +486,7 @@ module Bundler
           raise GitNotInstalledError.new unless Bundler.git_present?
 
           require "shellwords"
-          # Redact before joining, since shell escaping can hide a password from the filter.
+          # Redacted per argument, see #capture.
           redacted = command.map {|arg| URICredentialsFilter.credential_filtered_string(arg, configured_uri) }
           "git #{redacted.shelljoin}"
         end
