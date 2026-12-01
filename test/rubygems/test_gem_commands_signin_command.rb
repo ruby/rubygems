@@ -335,7 +335,7 @@ class TestGemCommandsSigninCommand < Gem::TestCase
     mfa_level = "disabled"
     warning   = "/[WARNING/] For protection of your account and gems"
 
-    key_name_ui = Gem::MockGemUi.new "#{email}\n#{password}\ntest-key\n\ny\n\n\n\n\n\ny"
+    key_name_ui = Gem::MockGemUi.new "#{email}\n#{password}\ntest-key\n\n\n"
     util_capture(key_name_ui, nil, api_key, fetcher, mfa_level, warning) { @cmd.execute }
 
     assert_match warning, key_name_ui.output
