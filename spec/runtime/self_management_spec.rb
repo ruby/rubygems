@@ -173,6 +173,22 @@ RSpec.describe "Self management" do
       expect(bundled_app("vendor/cache/bundler-#{previous_minor}.gem")).to exist
     end
 
+    it "installs the locked version from vendor/cache when --local is passed" do
+      lockfile_bundled_with(previous_minor)
+
+      bundle_config "path vendor/bundle"
+      bundle "install"
+      bundle "cache"
+      FileUtils.rm_r(bundled_app("vendor/bundle"))
+
+      bundle "install --local", artifice: nil
+      expect(out).to include("Bundler #{current_version} is running, but your lockfile was generated with #{previous_minor}. Installing Bundler #{previous_minor} and restarting using that version.")
+      expect(vendored_gems("gems/bundler-#{previous_minor}")).to exist
+
+      bundle "-v", artifice: nil
+      expect(out).to eq(previous_minor)
+    end
+
     it "shows a discrete message if locked bundler does not exist" do
       missing_minor = "#{current_version[0]}.999.999"
 

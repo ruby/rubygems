@@ -8,25 +8,21 @@ module Bundler
   class SelfManager
     def restart_with_locked_bundler_if_needed
       restart_version = find_restart_version
-      return unless restart_version && installed?(restart_version)
+      return unless restart_version
 
-      restart_with(restart_version)
+      if installed?(restart_version)
+        restart_with(restart_version)
+      elsif (spec = find_latest_matching_spec_from_collection(local_specs, Gem::Requirement.new(restart_version), true))
+        announce_install(restart_version)
+        install_and_restart_with(restart_version, spec)
+      end
     end
 
     def install_locked_bundler_and_restart_with_it_if_needed
       restart_version = find_restart_version
       return unless restart_version
 
-      if restart_version == lockfile_version
-        Bundler.ui.info \
-          "Bundler #{current_version} is running, but your lockfile was generated with #{lockfile_version}. " \
-          "Installing Bundler #{lockfile_version} and restarting using that version."
-      else
-        Bundler.ui.info \
-          "Bundler #{current_version} is running, but your configuration was #{restart_version}. " \
-          "Installing Bundler #{restart_version} and restarting using that version."
-      end
-
+      announce_install(restart_version)
       install_and_restart_with(restart_version)
     end
 
@@ -45,9 +41,20 @@ module Bundler
 
     private
 
-    def install_and_restart_with(version)
-      requirement = Gem::Requirement.new(version)
-      spec = find_latest_matching_spec(requirement)
+    def announce_install(restart_version)
+      if restart_version == lockfile_version
+        Bundler.ui.info \
+          "Bundler #{current_version} is running, but your lockfile was generated with #{lockfile_version}. " \
+          "Installing Bundler #{lockfile_version} and restarting using that version."
+      else
+        Bundler.ui.info \
+          "Bundler #{current_version} is running, but your configuration was #{restart_version}. " \
+          "Installing Bundler #{restart_version} and restarting using that version."
+      end
+    end
+
+    def install_and_restart_with(version, spec = nil)
+      spec ||= find_latest_matching_spec(Gem::Requirement.new(version))
 
       if spec.nil?
         Bundler.ui.warn "Your lockfile is locked to a version of bundler (#{lockfile_version}) that doesn't exist at https://rubygems.org/. Going on using #{current_version}"
@@ -124,8 +131,14 @@ module Bundler
       update_candidate
     end
 
+    # Includes the gems in vendor/cache, which `bundle cache` stores the locked
+    # bundler in, so that an offline machine can switch to it.
     def local_specs
-      @local_specs ||= Bundler::Source::Rubygems.new("allow_local" => true).specs.select {|spec| spec.name == "bundler" }
+      @local_specs ||= begin
+        source = Bundler::Source::Rubygems.new("allow_local" => true)
+        source.cached!
+        source.specs.select {|spec| spec.name == "bundler" }
+      end
     end
 
     def remote_specs
