@@ -290,12 +290,20 @@ RSpec.describe Bundler do
       expect(installer_pid.read.to_i).not_to eq(Process.pid)
     end
 
-    it "exits with the status code of a failed install" do
-      allow(install).to receive(:run).and_raise(Bundler::InstallError)
+    it "installs again in process to raise the error of a failed install" do
+      expect(install).to receive(:run).once.and_raise(Bundler::InstallError)
 
       expect do
         Bundler.settings.temporary(auto_install: true) { Bundler.auto_install }
-      end.to raise_error(SystemExit) {|error| expect(error.status).to eq(5) }
+      end.to raise_error(Bundler::InstallError)
+    end
+
+    it "installs again in process to raise an error that isn't a Bundler error" do
+      expect(install).to receive(:run).once.and_raise(LoadError)
+
+      expect do
+        Bundler.settings.temporary(auto_install: true) { Bundler.auto_install }
+      end.to raise_error(LoadError)
     end
   end
 

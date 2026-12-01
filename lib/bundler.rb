@@ -614,31 +614,19 @@ module Bundler
       if Process.respond_to?(:fork)
         [$stdout, $stderr].each(&:flush) # don't let the fork inherit buffered output
 
-        _, status = Process.waitpid2(Process.fork do
-          exit_status = 1
-
-          begin
-            # Errors here never reach the parent's handler. Report them in the
-            # child, and let the parent exit with the status. Required inside the
-            # fork so the CLI's vendored Thor stays out of the parent.
-            require_relative "bundler/friendly_errors"
-
-            settings.temporary(version: "system") { with_friendly_errors(&do_install) } # restarting with the locked bundler would run the program twice
-            exit_status = 0
-          rescue SystemExit => e
-            exit_status = e.status
-          ensure
-            # Skip `at_exit` handlers, they belong to the booting program.
-            # `exit!` doesn't flush, so flush by hand.
-            [$stdout, $stderr].each(&:flush)
-            exit!(exit_status)
-          end
-        end)
-
-        exit(status.exitstatus || status.to_i) unless status.success?
-      else
-        do_install.call
+        # exit! keeps the program's at_exit hooks out of the child. A failure installs again in process to raise it.
+        pid = Process.fork do
+          settings.temporary(version: "system", &do_install) # restarting with the locked bundler would run the program twice
+          $stdout.flush
+          $stderr.flush
+          exit!(true)
+        rescue Exception # rubocop:disable Lint/RescueException
+          exit!(false)
+        end
+        installed_in_fork = Process.waitpid2(pid).last.success?
       end
+
+      do_install.call unless installed_in_fork
     end
 
     def unbundle_env(env)
