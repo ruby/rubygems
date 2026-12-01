@@ -320,6 +320,24 @@ RSpec.describe Bundler do
       expect(handled).to be(true)
     end
 
+    it "stops the subprocess when waiting for it is interrupted" do
+      installer_pid = tmp("auto_install_pid")
+      allow(install).to receive(:run) do
+        File.write(installer_pid, Process.pid)
+        sleep 30
+      end
+
+      thread = Thread.new do
+        Thread.current.report_on_exception = false
+        Bundler.settings.temporary(auto_install: true) { Bundler.auto_install }
+      end
+      100.times { installer_pid.exist? && !installer_pid.read.empty? ? break : sleep(0.05) }
+      thread.raise(Interrupt)
+
+      expect { thread.join }.to raise_error(Interrupt)
+      expect { Process.kill(0, installer_pid.read.to_i) }.to raise_error(Errno::ESRCH)
+    end
+
     it "installs again in process to raise the error of a failed install" do
       expect(install).to receive(:run).once.and_raise(Bundler::InstallError)
 

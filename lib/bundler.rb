@@ -633,12 +633,16 @@ module Bundler
           exit!(false)
         end
         writer.close
-        installed_in_fork = reader.read == "installed"
-        reader.close
         begin
-          Process.waitpid(pid)
-        rescue Errno::ECHILD
-          # already reaped
+          installed_in_fork = reader.read == "installed"
+        ensure
+          reader.close
+          begin
+            Process.kill(:TERM, pid) if installed_in_fork.nil? # don't leave it installing on its own
+            Process.waitpid(pid)
+          rescue Errno::ECHILD, Errno::ESRCH
+            # already reaped
+          end
         end
       end
 
