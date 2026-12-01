@@ -143,7 +143,7 @@ module Bundler
         end
       end
 
-      cache_locked_bundler(cache_path)
+      cache_locked_bundler(custom_path, local)
 
       SharedHelpers.glob_files_in_dir("*/.git", cache_path.to_s).each do |git_dir|
         FileUtils.rm_rf(git_dir)
@@ -301,18 +301,38 @@ module Bundler
 
     # The bundler that runs `bundle cache` need not be the one the lockfile
     # pins, so cache the locked one, which is what SelfManager switches to.
-    def cache_locked_bundler(cache_path)
+    # A default gem bundler has no .gem, so fetch one, but never fail the
+    # command over it.
+    def cache_locked_bundler(custom_path, local)
       version = locked_bundler_version
       return if version.nil? || version.to_s.end_with?(".dev")
 
+      cache_path = Bundler.app_cache(custom_path)
       file_name = "bundler-#{version}.gem"
       return if File.exist?(File.join(cache_path, file_name))
 
       gem_path = Bundler.rubygems.find_bundler(version)&.cache_file
-      return unless gem_path && File.exist?(gem_path)
+      if gem_path && File.exist?(gem_path)
+        Bundler.ui.info "  * #{file_name}"
+        FileUtils.cp(gem_path, cache_path)
+      elsif !local
+        fetch_locked_bundler(version, custom_path)
+      end
+    end
 
-      Bundler.ui.info "  * #{file_name}"
-      FileUtils.cp(gem_path, cache_path)
+    def fetch_locked_bundler(version, custom_path)
+      source = Source::Rubygems.new("remotes" => @definition.sources.global_rubygems_source.remotes)
+      source.remote!
+      source.add_dependency_names("bundler")
+      spec = source.specs.search(["bundler", version]).first
+
+      if spec
+        source.cache(spec, custom_path)
+      else
+        Bundler.ui.warn "bundler-#{version} can't be cached because it isn't installed locally or available from your Gemfile's global source."
+      end
+    rescue BundlerError => e
+      Bundler.ui.warn "bundler-#{version} can't be cached: #{e.message}"
     end
 
     def locked_bundler_version

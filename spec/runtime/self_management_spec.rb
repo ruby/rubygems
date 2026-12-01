@@ -173,6 +173,24 @@ RSpec.describe "Self management" do
       expect(bundled_app("vendor/cache/bundler-#{previous_minor}.gem")).to exist
     end
 
+    it "fetches the locked version with bundle cache when it is a default gem without a .gem file" do
+      pristine_system_gems "bundler-#{current_version}", default: true
+      lockfile_bundled_with(current_version)
+
+      bundle "cache"
+      expect(out).to include("Fetching bundler #{current_version}")
+      expect(bundled_app("vendor/cache/bundler-#{current_version}.gem")).to exist
+    end
+
+    it "warns and goes on with bundle cache when the locked version can't be fetched" do
+      missing_minor = "#{current_version[0]}.999.999"
+      lockfile_bundled_with(missing_minor)
+
+      bundle "cache"
+      expect(err).to include("bundler-#{missing_minor} can't be cached because it isn't installed locally or available from your Gemfile's global source.")
+      expect(bundled_app("vendor/cache/myrack-1.0.0.gem")).to exist
+    end
+
     it "installs the locked version from vendor/cache when --local is passed" do
       lockfile_bundled_with(previous_minor)
 
