@@ -614,8 +614,11 @@ module Bundler
       if Process.respond_to?(:fork)
         [$stdout, $stderr].each(&:flush) # don't let the fork inherit buffered output
 
+        # The child reports through a pipe, since the program's SIGCHLD handling may reap it before waitpid
+        reader, writer = IO.pipe
         # exit! keeps the program's at_exit hooks out of the child. A failure installs again in process to raise it.
         pid = Process.fork do
+          reader.close
           @tmp_home_path = nil
           begin
             settings.temporary(version: "system", &do_install) # restarting with the locked bundler would run the program twice
@@ -624,11 +627,19 @@ module Bundler
           end
           $stdout.flush
           $stderr.flush
+          writer.write("installed")
           exit!(true)
         rescue Exception # rubocop:disable Lint/RescueException
           exit!(false)
         end
-        installed_in_fork = Process.waitpid2(pid).last.success?
+        writer.close
+        installed_in_fork = reader.read == "installed"
+        reader.close
+        begin
+          Process.waitpid(pid)
+        rescue Errno::ECHILD
+          # already reaped
+        end
       end
 
       do_install.call unless installed_in_fork

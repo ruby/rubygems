@@ -290,6 +290,36 @@ RSpec.describe Bundler do
       expect(installer_pid.read.to_i).not_to eq(Process.pid)
     end
 
+    it "waits for the subprocess when SIGCHLD is ignored" do
+      installer_pid = tmp("auto_install_pid")
+      allow(install).to receive(:run) { File.write(installer_pid, Process.pid) }
+
+      previous_handler = trap("CHLD", "IGNORE")
+      begin
+        Bundler.settings.temporary(auto_install: true) { Bundler.auto_install }
+        expect(trap("CHLD", "IGNORE")).to eq("IGNORE")
+      ensure
+        trap("CHLD", previous_handler)
+      end
+
+      expect(installer_pid.read.to_i).not_to eq(Process.pid)
+    end
+
+    it "keeps the program's SIGCHLD handler while the subprocess runs" do
+      allow(install).to receive(:run)
+
+      handled = false
+      previous_handler = trap("CHLD") { handled = true }
+      begin
+        Bundler.settings.temporary(auto_install: true) { Bundler.auto_install }
+        20.times { handled ? break : sleep(0.05) }
+      ensure
+        trap("CHLD", previous_handler)
+      end
+
+      expect(handled).to be(true)
+    end
+
     it "installs again in process to raise the error of a failed install" do
       expect(install).to receive(:run).once.and_raise(Bundler::InstallError)
 
