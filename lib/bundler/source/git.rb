@@ -155,7 +155,8 @@ module Bundler
         original_path = path
         path = Pathname.new(path)
         begin
-          path = path.expand_path(Bundler.root)
+          # An empty value would expand to Bundler.root itself
+          path = path.expand_path(Bundler.root) unless path.to_s.empty?
         rescue ArgumentError => e
           Bundler.ui.debug(e)
           raise GitError, "Cannot use local override for #{name} at #{path} because #{e.message}. Run " \

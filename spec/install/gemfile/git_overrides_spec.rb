@@ -60,6 +60,17 @@ RSpec.describe "bundle install with git sources" do
       expect(err).to include("Cannot use local override", path, "bundle config unset local.myrack")
     end
 
+    it "rejects an empty local override" do
+      gemfile <<-G
+        source "https://gem.repo1"
+        gem "myrack", :git => "#{lib_path("myrack-0.8")}", :branch => "main"
+      G
+
+      bundle :install, env: { "BUNDLE_LOCAL__MYRACK" => "" }, raise_on_error: false
+      expect(exitstatus).to eq(11)
+      expect(err).to include("does not exist", "bundle config unset local.myrack")
+    end
+
     it "chooses the local repository on runtime" do
       build_git "myrack", "0.8"
 
