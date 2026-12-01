@@ -195,8 +195,7 @@ module Gem::GemcutterUtilities
     scope_params = get_scope_params(scope)
     profile      = get_user_profile(identifier, password)
     mfa_params   = get_mfa_params(profile)
-    rubygem_scope_params = scope ? {} : get_rubygem_scope_params(scope_params)
-    all_params   = scope_params.merge(mfa_params).merge(rubygem_scope_params)
+    all_params   = scope_params.merge(mfa_params)
     warning      = profile["warning"]
     credentials  = { identifier: identifier, password: password }
 
@@ -389,6 +388,7 @@ module Gem::GemcutterUtilities
           selected = ask_yes_no(s.to_s, false)
           scope_params[s] = true if selected
         end
+        scope_params.merge!(get_rubygem_scope_params(scope_params))
       end
       say "\n"
     end
@@ -402,7 +402,6 @@ module Gem::GemcutterUtilities
 
     say "Enter the name of the gem you want to scope this key to."
     rubygem_name = ask "Gem name [All gems]: "
-    say "\n"
 
     unless rubygem_name.nil? || rubygem_name.empty?
       rubygem_scope_params[:rubygem_name] = rubygem_name
