@@ -209,6 +209,9 @@ module Gem::GemcutterUtilities
 
     with_response response do |resp|
       say "Signed in with API key: #{key_name}."
+      if rubygem_name = all_params[:rubygem_name]
+        say "The API key can only be used for #{rubygem_name}. Run `gem signout` before working with other gems."
+      end
       set_api_key host, resp.body
     end
   end

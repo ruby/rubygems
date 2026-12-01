@@ -254,6 +254,7 @@ class TestGemCommandsSigninCommand < Gem::TestCase
     assert_match "Enter the name of the gem you want to scope this key to.", key_name_ui.output
     assert_match "Gem name [All gems]:", key_name_ui.output
     assert_equal "name=test-key&push_rubygem=true&rubygem_name=gem", fetcher.last_request.body
+    assert_match "The API key can only be used for gem. Run `gem signout` before working with other gems.", key_name_ui.output
   end
 
   def test_execute_with_gem_scope_and_yank_rubygem
