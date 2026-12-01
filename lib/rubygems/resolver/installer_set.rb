@@ -249,21 +249,30 @@ class Gem::Resolver::InstallerSet < Gem::Resolver::Set
   end
 
   def ensure_required_ruby_version_met(spec) # :nodoc:
-    if rrv = spec.required_ruby_version
-      ruby_version = Gem.ruby_version
-      unless rrv.satisfied_by? ruby_version
-        raise Gem::RuntimeRequirementNotMetError,
-          "#{spec.full_name} requires Ruby version #{rrv}. The current ruby version is #{ruby_version}."
-      end
+    if message = required_ruby_version_message(spec)
+      raise Gem::RuntimeRequirementNotMetError, message
     end
   end
 
   def ensure_required_rubygems_version_met(spec) # :nodoc:
+    if message = required_rubygems_version_message(spec)
+      raise Gem::RuntimeRequirementNotMetError, message
+    end
+  end
+
+  def required_ruby_version_message(spec) # :nodoc:
+    if rrv = spec.required_ruby_version
+      ruby_version = Gem.ruby_version
+      unless rrv.satisfied_by? ruby_version
+        "#{spec.full_name} requires Ruby version #{rrv}. The current ruby version is #{ruby_version}."
+      end
+    end
+  end
+
+  def required_rubygems_version_message(spec) # :nodoc:
     if rrgv = spec.required_rubygems_version
       unless rrgv.satisfied_by? Gem.rubygems_version
-        rg_version = Gem::VERSION
-        raise Gem::RuntimeRequirementNotMetError,
-          "#{spec.full_name} requires RubyGems version #{rrgv}. The current RubyGems version is #{rg_version}. " \
+        "#{spec.full_name} requires RubyGems version #{rrgv}. The current RubyGems version is #{Gem::VERSION}. " \
           "Try 'gem update --system' to update RubyGems itself."
       end
     end
