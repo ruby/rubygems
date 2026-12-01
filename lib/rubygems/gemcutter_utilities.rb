@@ -195,7 +195,7 @@ module Gem::GemcutterUtilities
     scope_params = get_scope_params(scope)
     profile      = get_user_profile(identifier, password)
     mfa_params   = get_mfa_params(profile)
-    rubygem_scope_params = get_rubygem_scope_params(scope_params)
+    rubygem_scope_params = scope ? {} : get_rubygem_scope_params(scope_params)
     all_params   = scope_params.merge(mfa_params).merge(rubygem_scope_params)
     warning      = profile["warning"]
     credentials  = { identifier: identifier, password: password }

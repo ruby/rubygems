@@ -1296,7 +1296,7 @@ class TestGemCommandsPushCommand < Gem::TestCase
     @cmd.options[:args] = [@path]
     @cmd.options[:host] = @host
 
-    @ui = Gem::MockGemUi.new "some@mail.com\npass\n\n11111\n"
+    @ui = Gem::MockGemUi.new "some@mail.com\npass\n11111\n"
     use_ui @ui do
       @cmd.execute
     end
@@ -1306,6 +1306,7 @@ class TestGemCommandsPushCommand < Gem::TestCase
     assert_match "Enter your https://rubygems.example credentials.", @ui.output
     assert_match "Username/email:", @ui.output
     assert_match "Password:", @ui.output
+    refute_match "Gem name [All gems]:", @ui.output
     assert_match "Signed in with API key:", @ui.output
     assert_match response_success, @ui.output
     assert_equal "11111", @fetcher.last_request["OTP"]
