@@ -257,6 +257,119 @@ RSpec.describe "bundle outdated" do
     end
   end
 
+  describe "with --without-group option" do
+    before do
+      build_repo2 do
+        build_gem "bar", %w[2.0.0]
+
+        build_gem "bar_dependant", "7.0" do |s|
+          s.add_dependency "bar", "~> 2.0"
+        end
+      end
+
+      install_gemfile <<-G
+        source "https://gem.repo2"
+
+        gem "weakling", "~> 0.0.1"
+        gem "terranova", '8'
+        group :development do
+          gem "duradura", '7.0'
+        end
+        group :test do
+          gem 'activesupport', '2.3.5'
+          gem "bar_dependant", '7.0'
+        end
+      G
+
+      update_repo2 do
+        build_gem "activesupport", "3.0"
+        build_gem "terranova", "9"
+        build_gem "duradura", "8.0"
+        build_gem "bar", %w[3.0.0]
+      end
+    end
+
+    it "lists the outdated gems that are not in the given group" do
+      bundle "outdated --without-group test", raise_on_error: false
+
+      expected_output = <<~TABLE.strip
+        Gem        Current  Latest  Requested  Groups       Release Date
+        duradura   7.0      8.0     = 7.0      development
+        terranova  8        9       = 8        default
+      TABLE
+
+      expect(out).to end_with(expected_output)
+    end
+
+    it "skips the dependencies that only the given group needs" do
+      bundle "outdated --without-group test", raise_on_error: false
+
+      expect(out).not_to include("bar ")
+    end
+
+    it "keeps a dependency that a group that is not skipped also needs" do
+      bundle "outdated --without-group development", raise_on_error: false
+
+      expect(out).to include("bar ")
+    end
+
+    it "lists the outdated gems that are not in any of the given groups" do
+      bundle "outdated --without-group test development", raise_on_error: false
+
+      expected_output = <<~TABLE.strip
+        Gem        Current  Latest  Requested  Groups   Release Date
+        terranova  8        9       = 8        default
+      TABLE
+
+      expect(out).to end_with(expected_output)
+    end
+
+    it "keeps a gem that is in a group that is not skipped as well" do
+      install_gemfile <<-G
+        source "https://gem.repo2"
+
+        group :development, :test do
+          gem 'activesupport', '2.3.5'
+        end
+      G
+
+      bundle "outdated --without-group test", raise_on_error: false
+
+      expect(out).to include("activesupport")
+    end
+
+    it "works together with --group" do
+      bundle "outdated --group development --without-group test", raise_on_error: false
+
+      expected_output = <<~TABLE.strip
+        Gem       Current  Latest  Requested  Groups       Release Date
+        duradura  7.0      8.0     = 7.0      development
+      TABLE
+
+      expect(out).to end_with(expected_output)
+    end
+
+    it "works when only out of date gems are in the given group" do
+      bundle "outdated --without-group default development", raise_on_error: false
+
+      expect(out).not_to include("terranova")
+      expect(out).not_to include("duradura")
+    end
+
+    it "prints the gem names only with --parseable" do
+      bundle "outdated --parseable --without-group test", raise_on_error: false
+
+      expect(out).to include("duradura (newest 8.0, installed 7.0, requested = 7.0)")
+      expect(out).not_to include("activesupport")
+    end
+
+    it "raises an error when the group does not exist" do
+      bundle "outdated --without-group random", raise_on_error: false
+
+      expect(err).to eq "`random` group could not be found."
+    end
+  end
+
   describe "with --groups option and outdated transitive dependencies" do
     before do
       build_repo2 do
