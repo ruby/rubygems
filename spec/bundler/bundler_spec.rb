@@ -269,6 +269,92 @@ RSpec.describe Bundler do
     end
   end
 
+  describe "#auto_install" do
+    let(:install) { double("install") }
+
+    before do
+      skip "requires Process.fork" unless Process.respond_to?(:fork)
+
+      definition = double("definition")
+      allow(definition).to receive(:specs).and_raise(Bundler::GemNotFound)
+      allow(Bundler).to receive(:definition).and_return(definition)
+      allow(Bundler::CLI::Install).to receive(:new).with({}).and_return(install)
+    end
+
+    it "installs in a subprocess, so that gems activated to install don't conflict with the Gemfile" do
+      installer_pid = tmp("auto_install_pid")
+      allow(install).to receive(:run) { File.write(installer_pid, Process.pid) }
+
+      Bundler.settings.temporary(auto_install: true) { Bundler.auto_install }
+
+      expect(installer_pid.read.to_i).not_to eq(Process.pid)
+    end
+
+    it "waits for the subprocess when SIGCHLD is ignored" do
+      installer_pid = tmp("auto_install_pid")
+      allow(install).to receive(:run) { File.write(installer_pid, Process.pid) }
+
+      previous_handler = trap("CHLD", "IGNORE")
+      begin
+        Bundler.settings.temporary(auto_install: true) { Bundler.auto_install }
+        expect(trap("CHLD", "IGNORE")).to eq("IGNORE")
+      ensure
+        trap("CHLD", previous_handler)
+      end
+
+      expect(installer_pid.read.to_i).not_to eq(Process.pid)
+    end
+
+    it "keeps the program's SIGCHLD handler while the subprocess runs" do
+      allow(install).to receive(:run)
+
+      handled = false
+      previous_handler = trap("CHLD") { handled = true }
+      begin
+        Bundler.settings.temporary(auto_install: true) { Bundler.auto_install }
+        20.times { handled ? break : sleep(0.05) }
+      ensure
+        trap("CHLD", previous_handler)
+      end
+
+      expect(handled).to be(true)
+    end
+
+    it "stops the subprocess when waiting for it is interrupted" do
+      installer_pid = tmp("auto_install_pid")
+      allow(install).to receive(:run) do
+        File.write(installer_pid, Process.pid)
+        sleep 30
+      end
+
+      thread = Thread.new do
+        Thread.current.report_on_exception = false
+        Bundler.settings.temporary(auto_install: true) { Bundler.auto_install }
+      end
+      100.times { installer_pid.exist? && !installer_pid.read.empty? ? break : sleep(0.05) }
+      thread.raise(Interrupt)
+
+      expect { thread.join }.to raise_error(Interrupt)
+      expect { Process.kill(0, installer_pid.read.to_i) }.to raise_error(Errno::ESRCH)
+    end
+
+    it "installs again in process to raise the error of a failed install" do
+      expect(install).to receive(:run).once.and_raise(Bundler::InstallError)
+
+      expect do
+        Bundler.settings.temporary(auto_install: true) { Bundler.auto_install }
+      end.to raise_error(Bundler::InstallError)
+    end
+
+    it "installs again in process to raise an error that isn't a Bundler error" do
+      expect(install).to receive(:run).once.and_raise(LoadError)
+
+      expect do
+        Bundler.settings.temporary(auto_install: true) { Bundler.auto_install }
+      end.to raise_error(LoadError)
+    end
+  end
+
   describe "#mkdir_p" do
     it "creates a folder at the given path" do
       install_gemfile <<-G

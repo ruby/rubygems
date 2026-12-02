@@ -210,6 +210,18 @@ RSpec.describe "Self management" do
       expect(out).to include("Using bundler #{current_version}")
     end
 
+    it "runs the command once when auto_install installs gems and the locked version is missing" do
+      skip "requires Process.fork" unless Process.respond_to?(:fork)
+
+      lockfile_bundled_with(previous_minor)
+      create_file bundled_app("script.rb"), "puts 'script ran'"
+
+      bundle_config "auto_install 1"
+      bundle "exec ruby script.rb", artifice: "compact_index", env: { "BUNDLER_SPEC_GEM_REPO" => gem_repo4.to_s }
+      expect(out).to include("Installing myrack 1.0.0")
+      expect(out.lines.grep(/script ran/).size).to eq(1)
+    end
+
     it "uses the right original script when re-execing, if `$0` has been changed to something that's not a script", :ruby_repo do
       system_gems "bundler-9.9.9", path: local_gem_path
 

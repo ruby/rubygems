@@ -185,7 +185,7 @@ module Bundler
       rescue GemNotFound, GitError
         ui.info "Automatically installing missing gems."
         reset!
-        CLI::Install.new({}).run
+        auto_install_missing_gems
         reset!
       end
     end
@@ -603,6 +603,52 @@ module Bundler
 
     private
 
+    # When possible we do the install in a subprocess because to install gems
+    # we need to require some default gems like `openssl` (for HTTPS remotes)
+    # which may later conflict with the Gemfile requirements. `bundler/inline`
+    # re-resolves when that happens. We can't: the `Bundler.setup` that follows
+    # must activate what the lockfile says.
+    def auto_install_missing_gems
+      do_install = -> { CLI::Install.new({}).run }
+
+      if Process.respond_to?(:fork)
+        [$stdout, $stderr].each(&:flush) # don't let the fork inherit buffered output
+
+        # The child reports through a pipe, since the program's SIGCHLD handling may reap it before waitpid
+        reader, writer = IO.pipe
+        # exit! keeps the program's at_exit hooks out of the child. A failure installs again in process to raise it.
+        pid = Process.fork do
+          reader.close
+          @tmp_home_path = nil
+          begin
+            settings.temporary(version: "system", &do_install) # restarting with the locked bundler would run the program twice
+          ensure
+            rm_rf(@tmp_home_path) # its at_exit removal doesn't run in the child
+          end
+          $stdout.flush
+          $stderr.flush
+          writer.write("installed")
+          exit!(true)
+        rescue Exception # rubocop:disable Lint/RescueException
+          exit!(false)
+        end
+        writer.close
+        begin
+          installed_in_fork = reader.read == "installed"
+        ensure
+          reader.close
+          begin
+            Process.kill(:TERM, pid) if installed_in_fork.nil? # don't leave it installing on its own
+            Process.waitpid(pid)
+          rescue Errno::ECHILD, Errno::ESRCH
+            # already reaped
+          end
+        end
+      end
+
+      do_install.call unless installed_in_fork
+    end
+
     def unbundle_env(env)
       if env.key?("BUNDLER_ORIG_MANPATH")
         env["MANPATH"] = env["BUNDLER_ORIG_MANPATH"]
@@ -683,7 +729,7 @@ module Bundler
       SharedHelpers.filesystem_access(Dir.tmpdir) do
         path = Bundler.tmp
         at_exit { Bundler.rm_rf(path) }
-        path
+        @tmp_home_path = path
       end
     end
 

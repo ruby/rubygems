@@ -857,6 +857,31 @@ RSpec.describe "Bundler.setup" do
     expect(out).to include("Installing myrack 1.0.0")
   end
 
+  it "performs an automatic bundle install of a default gem locked to another version" do
+    skip "requires Process.fork" unless Process.respond_to?(:fork)
+
+    build_repo4 do
+      build_gem "openssl", "999"
+      build_gem "myrack", "1.0.0"
+    end
+
+    gemfile <<-G
+      source "file://#{gem_repo4}"
+      gem "openssl"
+      gem "myrack"
+    G
+
+    bundle_config "auto_install 1"
+
+    ruby <<-RUBY, artifice: nil
+      require 'bundler/setup'
+      puts Gem.loaded_specs["openssl"].version
+    RUBY
+    expect(err).to be_empty
+    expect(out).to include("Installing openssl 999")
+    expect(out.lines.last.chomp).to eq("999")
+  end
+
   context "in a read-only filesystem" do
     before do
       gemfile <<-G
