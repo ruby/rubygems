@@ -1534,13 +1534,18 @@ module Bundler
       current == proposed
     end
 
-    def additional_base_requirements_to_prevent_downgrades(resolution_base)
+    def additional_base_requirements_to_prevent_downgrades(resolution_base, only_direct: false, exclude: [])
       return resolution_base unless @locked_gems
+
+      direct_dependencies = @dependencies.to_h {|dep| [dep.name, true] } if only_direct
+
       @originally_locked_specs.each do |locked_spec|
         next if locked_spec.source.is_a?(Source::Path) || locked_spec.source_changed?
 
         name = locked_spec.name
         next if @changed_dependencies.include?(name)
+        next if exclude.include?(name)
+        next if direct_dependencies && !direct_dependencies.key?(name)
 
         resolution_base.base_requirements[name] = Gem::Requirement.new(">= #{locked_spec.version}")
       end
@@ -1581,7 +1586,8 @@ module Bundler
     end
 
     def unlocked_resolution_base
-      new_resolution_base(last_resolve: SpecSet.new([]), unlock: true)
+      base = new_resolution_base(last_resolve: SpecSet.new([]), unlock: true)
+      additional_base_requirements_to_prevent_downgrades(base, only_direct: true, exclude: @explicit_unlocks)
     end
 
     def new_resolution_base(last_resolve:, unlock:)
