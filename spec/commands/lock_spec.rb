@@ -2369,6 +2369,110 @@ RSpec.describe "bundle lock" do
     L
   end
 
+  it "adds checksums for a gem that is only in an optional group" do
+    build_repo4 do
+      build_gem "rack", "3.1.12"
+    end
+
+    gemfile <<-G
+      source "https://gem.repo4"
+
+      group :opt, optional: true do
+        gem "rack", "3.1.12"
+      end
+    G
+
+    lockfile <<~L
+      GEM
+        remote: https://gem.repo4/
+        specs:
+          rack (3.1.12)
+
+      PLATFORMS
+        ruby
+
+      DEPENDENCIES
+        rack
+
+      BUNDLED WITH
+        #{Bundler::VERSION}
+    L
+
+    bundle "lock --add-checksums"
+
+    checksums = checksums_section do |c|
+      c.checksum gem_repo4, "rack", "3.1.12"
+    end
+
+    expect(lockfile).to eq <<~L
+      GEM
+        remote: https://gem.repo4/
+        specs:
+          rack (3.1.12)
+
+      PLATFORMS
+        ruby
+
+      DEPENDENCIES
+        rack (= 3.1.12)
+      #{checksums}
+      BUNDLED WITH
+        #{Bundler::VERSION}
+    L
+  end
+
+  it "adds checksums for a gem excluded by BUNDLE_WITHOUT" do
+    build_repo4 do
+      build_gem "loofah", "2.22.0"
+    end
+
+    gemfile <<-G
+      source "https://gem.repo4"
+
+      group :development do
+        gem "loofah", "2.22.0"
+      end
+    G
+
+    lockfile <<~L
+      GEM
+        remote: https://gem.repo4/
+        specs:
+          loofah (2.22.0)
+
+      PLATFORMS
+        ruby
+
+      DEPENDENCIES
+        loofah
+
+      BUNDLED WITH
+        #{Bundler::VERSION}
+    L
+
+    bundle "lock --add-checksums", env: { "BUNDLE_WITHOUT" => "development" }
+
+    checksums = checksums_section do |c|
+      c.checksum gem_repo4, "loofah", "2.22.0"
+    end
+
+    expect(lockfile).to eq <<~L
+      GEM
+        remote: https://gem.repo4/
+        specs:
+          loofah (2.22.0)
+
+      PLATFORMS
+        ruby
+
+      DEPENDENCIES
+        loofah (= 2.22.0)
+      #{checksums}
+      BUNDLED WITH
+        #{Bundler::VERSION}
+    L
+  end
+
   it "adds checksums when source is not specified" do
     system_gems(%w[myrack-1.0.0], path: default_bundle_path)
 

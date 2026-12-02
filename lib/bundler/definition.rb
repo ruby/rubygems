@@ -616,8 +616,10 @@ module Bundler
 
       setup_domain!(add_checksums: true)
 
-      # force materialization to real specifications, so that checksums are fetched
-      specs.each do |spec|
+      # The lockfile records every resolved gem, including gems in optional
+      # or excluded groups. Materializing only the requested groups leaves
+      # those CHECKSUMS lines empty (rubygems#10083).
+      materialize(current_dependencies).each do |spec|
         next unless spec.source.is_a?(Bundler::Source::Rubygems)
         # Checksum was fetched from the compact index API.
         next if !spec.source.checksum_store.missing?(spec) && !spec.source.checksum_store.empty?(spec)
