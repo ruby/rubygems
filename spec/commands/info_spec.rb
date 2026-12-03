@@ -136,7 +136,7 @@ RSpec.describe "bundle info" do
     context "given a gem with invalid bytes in its metadata" do
       before do
         build_git "foo" do |s|
-          s.metadata = { "documentation_uri" => "https://example.com/caf\xE9" }
+          s.metadata = { "documentation_uri" => "https://example.com/foo\xE9" }
         end
 
         install_gemfile <<-G
@@ -147,7 +147,7 @@ RSpec.describe "bundle info" do
 
       it "prints the metadata" do
         bundle "info foo"
-        expect(out).to include("\tDocumentation: https://example.com/caf\u{FFFD}\n")
+        expect(out).to include("\tDocumentation: https://example.com/foo\u{FFFD}\n")
       end
     end
 

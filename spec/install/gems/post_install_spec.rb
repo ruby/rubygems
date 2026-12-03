@@ -102,7 +102,7 @@ RSpec.describe "bundle install" do
 
       it "displays a post-install message with invalid bytes" do
         build_git "foo" do |s|
-          s.post_install_message = "caf\xE9 message"
+          s.post_install_message = "foo\xE9 message"
         end
         gemfile <<-G
           source "https://gem.repo1"
@@ -110,7 +110,7 @@ RSpec.describe "bundle install" do
         G
 
         bundle :install
-        expect(out).to include("caf\u{FFFD} message")
+        expect(out).to include("foo\u{FFFD} message")
         expect(bundled_app_lock).to exist
       end
 

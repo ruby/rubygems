@@ -111,7 +111,7 @@ RSpec.describe "bundle fund" do
 
   it "prints a funding URI with invalid bytes" do
     build_git "foo" do |s|
-      s.metadata = { "funding_uri" => "https://example.com/caf\xE9" }
+      s.metadata = { "funding_uri" => "https://example.com/foo\xE9" }
     end
 
     install_gemfile <<-G
@@ -121,7 +121,7 @@ RSpec.describe "bundle fund" do
 
     bundle "fund"
 
-    expect(out).to include("* foo (1.0)\n  Funding: https://example.com/caf\u{FFFD}")
+    expect(out).to include("* foo (1.0)\n  Funding: https://example.com/foo\u{FFFD}")
   end
 
   it "prints message if none of the gems have fund information" do
