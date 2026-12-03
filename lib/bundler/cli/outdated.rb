@@ -2,13 +2,14 @@
 
 module Bundler
   class CLI::Outdated
-    attr_reader :options, :gems, :options_include_groups, :filter_options_patch, :sources, :strict
+    attr_reader :options, :gems, :options_include_groups, :filter_options_patch, :sources, :strict, :without_group
     attr_accessor :outdated_gems
 
     def initialize(options, gems)
       @options = options
       @gems = gems
       @sources = Array(options[:source])
+      @without_group = options["without-group"].map(&:to_sym)
 
       @filter_options_patch = options.keys & %w[filter-major filter-minor filter-patch]
 
@@ -29,6 +30,7 @@ module Bundler
       Bundler::CLI::Common.configure_cooldown(options)
 
       Bundler.definition.validate_runtime!
+      verify_groups_exist
       current_specs = Bundler.ui.silence { Bundler.definition.resolve }
 
       gems.each do |gem_name|
@@ -75,6 +77,8 @@ module Bundler
       else
         gemfile_specs + dependency_specs
       end
+
+      specs = reject_specs_in_groups(specs, current_specs)
 
       specs_for_outdated_check(specs).each do |current_spec|
         next unless gems.empty? || gems.include?(current_spec.name)
@@ -149,6 +153,25 @@ module Bundler
       else
         "Bundle up to date!\n"
       end
+    end
+
+    def verify_groups_exist
+      groups = Bundler.definition.groups
+
+      without_group.each do |group|
+        raise InvalidOption, "`#{group}` group could not be found." unless groups.include?(group)
+      end
+    end
+
+    # Drops the gems that only the given groups need. A gem that is also
+    # required by a group that is kept, directly or as a dependency, stays.
+    def reject_specs_in_groups(specs, current_specs)
+      return specs if without_group.empty?
+
+      kept_groups = Bundler.definition.groups - without_group
+      kept_names = current_specs.for(Bundler.definition.dependencies_for(kept_groups)).map(&:name)
+
+      specs.select {|spec| kept_names.include?(spec.name) }
     end
 
     def specs_for_outdated_check(specs)
