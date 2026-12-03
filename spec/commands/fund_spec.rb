@@ -109,7 +109,7 @@ RSpec.describe "bundle fund" do
     expect(out).not_to include("\e")
   end
 
-  it "prints a funding URI with invalid bytes" do
+  it "prints a funding URI with invalid bytes", rubygems: ">= 3.6.0" do
     build_git "foo" do |s|
       s.metadata = { "funding_uri" => "https://example.com/foo\xE9" }
     end

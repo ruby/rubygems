@@ -133,7 +133,7 @@ RSpec.describe "bundle info" do
       end
     end
 
-    context "given a gem with invalid bytes in its metadata" do
+    context "given a gem with invalid bytes in its metadata", rubygems: ">= 3.6.0" do
       before do
         build_git "foo" do |s|
           s.metadata = { "documentation_uri" => "https://example.com/foo\xE9" }
