@@ -155,7 +155,7 @@ require_relative "openssl"
 #     -K, --private-key KEY            Key for --sign or --build
 #     -A, --key-algorithm ALGORITHM    Select key algorithm for --build from
 #                                      RSA, DSA, EC, ML-DSA-44, ML-DSA-65,
-#                                      or ML-DSA-87. Defaults to RSA.
+#                                      or ML-DSA-87. Defaults to ML-DSA-65.
 #     -s, --sign CERT                  Signs CERT with the key from -K
 #                                      and the certificate from -C
 #     -d, --days NUMBER_OF_DAYS        Days before the certificate expires
@@ -346,7 +346,7 @@ module Gem::Security
   ##
   # Default algorithm to use when building a key pair
 
-  DEFAULT_KEY_ALGORITHM = "RSA"
+  DEFAULT_KEY_ALGORITHM = "ML-DSA-65"
 
   ##
   # Named curve used for Elliptic Curve
