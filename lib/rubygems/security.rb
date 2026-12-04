@@ -155,7 +155,8 @@ require_relative "openssl"
 #     -K, --private-key KEY            Key for --sign or --build
 #     -A, --key-algorithm ALGORITHM    Select key algorithm for --build from
 #                                      RSA, DSA, EC, ML-DSA-44, ML-DSA-65,
-#                                      or ML-DSA-87. Defaults to ML-DSA-65.
+#                                      or ML-DSA-87. Defaults to ML-DSA-65,
+#                                      or RSA where it is unavailable.
 #     -s, --sign CERT                  Signs CERT with the key from -K
 #                                      and the certificate from -C
 #     -d, --days NUMBER_OF_DAYS        Days before the certificate expires

@@ -48,7 +48,8 @@ class Gem::Commands::CertCommand < Gem::Command
                "Select key algorithm for --build from",
                "RSA, DSA, EC, ML-DSA-44, ML-DSA-65,",
                "or ML-DSA-87. Defaults to "\
-               "#{Gem::Security::DEFAULT_KEY_ALGORITHM}.") do |algorithm, options|
+               "#{Gem::Security::DEFAULT_KEY_ALGORITHM},",
+               "or RSA where it is unavailable.") do |algorithm, options|
       options[:key_algorithm] = algorithm
     end
 
@@ -142,9 +143,13 @@ class Gem::Commands::CertCommand < Gem::Command
       raise Gem::CommandLineError, "Invalid email address #{email}"
     end
 
-    passphrase = ask_for_new_passphrase unless options[:key]
-    key = options[:key] || build_key
-    cert = build_cert email, key
+    if options[:key]
+      key = options[:key]
+      cert = build_cert email, key
+    else
+      passphrase = ask_for_new_passphrase
+      key, cert = build_key_and_cert email
+    end
 
     cert_path = Gem::Security.write_certificate cert, "gem-public_cert.pem"
     say "Certificate: #{cert_path}"
@@ -180,9 +185,17 @@ class Gem::Commands::CertCommand < Gem::Command
     )
   end
 
-  def build_key # :nodoc:
+  def build_key_and_cert(email) # :nodoc:
     algorithm = options[:key_algorithm] || Gem::Security::DEFAULT_KEY_ALGORITHM
-    Gem::Security.create_key(algorithm)
+    key = Gem::Security.create_key(algorithm)
+    [key, build_cert(email, key)]
+  rescue Gem::Security::Exception => e
+    raise if options[:key_algorithm]
+
+    alert_warning "#{e.message} Falling back to RSA. " \
+                  "Use --key-algorithm to choose the algorithm."
+    key = Gem::Security.create_key("RSA")
+    [key, build_cert(email, key)]
   end
 
   def certificates_matching(filter)

@@ -124,6 +124,39 @@ Added '/CN=alternate/DC=example'
     assert_path_exist File.join(@tempdir, "gem-public_cert.pem")
   end
 
+  def test_execute_build_without_default_key_algorithm_support
+    passphrase = "Foo bar"
+
+    @cmd.handle_options %W[--build nobody@example.com]
+
+    @build_ui = Gem::MockGemUi.new "#{passphrase}\n#{passphrase}"
+
+    create_key = Gem::Security.method(:create_key)
+    unsupported = lambda do |algorithm|
+      raise Gem::Security::Exception, "#{algorithm} is unsupported." if
+        algorithm == Gem::Security::DEFAULT_KEY_ALGORITHM
+      create_key.call(algorithm)
+    end
+
+    Gem::Security.stub(:create_key, unsupported) do
+      use_ui @build_ui do
+        @cmd.execute
+      end
+    end
+
+    assert_equal "WARNING:  #{Gem::Security::DEFAULT_KEY_ALGORITHM} is " \
+                 "unsupported. Falling back to RSA. Use --key-algorithm to " \
+                 "choose the algorithm.\n",
+                 @build_ui.error
+
+    assert_path_exist File.join(@tempdir, "gem-private_key.pem")
+
+    cert_path = File.join(@tempdir, "gem-public_cert.pem")
+    assert_path_exist cert_path
+    cert = OpenSSL::X509::Certificate.new(File.read(cert_path))
+    assert cert.public_key.is_a? OpenSSL::PKey::RSA
+  end
+
   def test_execute_build_key_algorithm_rsa_key
     passphrase = "Foo bar"
 
