@@ -197,10 +197,11 @@ class Gem::Commands::CertCommand < Gem::Command
   rescue Gem::Security::Exception => e
     raise if options[:key_algorithm]
 
-    alert_warning "#{e.message} Falling back to RSA. " \
+    fallback = Gem::Security::DEFAULT_FALLBACK_KEY_ALGORITHM
+    alert_warning "#{e.message} Falling back to #{fallback}. " \
                   "Use --key-algorithm to choose the algorithm."
-    key = Gem::Security.create_key("RSA")
-    [key, build_cert(email, key), "RSA"]
+    key = Gem::Security.create_key(fallback)
+    [key, build_cert(email, key), fallback]
   end
 
   def certificates_matching(filter)

@@ -155,8 +155,9 @@ Added '/CN=alternate/DC=example'
     end
 
     assert_equal "WARNING:  #{Gem::Security::DEFAULT_KEY_ALGORITHM} is " \
-                 "unsupported. Falling back to RSA. Use --key-algorithm to " \
-                 "choose the algorithm.\n",
+                 "unsupported. Falling back to " \
+                 "#{Gem::Security::DEFAULT_FALLBACK_KEY_ALGORITHM}. " \
+                 "Use --key-algorithm to choose the algorithm.\n",
                  @build_ui.error
 
     assert_path_exist File.join(@tempdir, "gem-private_key.pem")

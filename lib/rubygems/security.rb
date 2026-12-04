@@ -350,6 +350,11 @@ module Gem::Security
   DEFAULT_KEY_ALGORITHM = "ML-DSA-65"
 
   ##
+  # Fallback algorithm when DEFAULT_KEY_ALGORITHM is unavailable
+
+  DEFAULT_FALLBACK_KEY_ALGORITHM = "RSA"
+
+  ##
   # Named curve used for Elliptic Curve
 
   EC_NAME = "secp384r1"
