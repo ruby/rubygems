@@ -148,7 +148,7 @@ class Gem::Commands::CertCommand < Gem::Command
       cert = build_cert email, key
     else
       passphrase = ask_for_new_passphrase
-      key, cert = build_key_and_cert email
+      key, cert, algorithm = build_key_and_cert email
     end
 
     cert_path = Gem::Security.write_certificate cert, "gem-public_cert.pem"
@@ -159,6 +159,11 @@ class Gem::Commands::CertCommand < Gem::Command
     key_path = Gem::Security.write_private_key key, "gem-private_key.pem", 0o600, passphrase
     say "Private Key: #{key_path}"
     say "Don't forget to move the key file to somewhere private!"
+
+    return unless algorithm.downcase.start_with?("ml-dsa")
+
+    alert "Installing gems signed with this key under a trust policy (-P) " \
+          "needs RubyGems 4.1 or later and OpenSSL 3.5 or later."
   end
 
   def ask_for_new_passphrase # :nodoc:
@@ -188,14 +193,14 @@ class Gem::Commands::CertCommand < Gem::Command
   def build_key_and_cert(email) # :nodoc:
     algorithm = options[:key_algorithm] || Gem::Security::DEFAULT_KEY_ALGORITHM
     key = Gem::Security.create_key(algorithm)
-    [key, build_cert(email, key)]
+    [key, build_cert(email, key), algorithm]
   rescue Gem::Security::Exception => e
     raise if options[:key_algorithm]
 
     alert_warning "#{e.message} Falling back to RSA. " \
                   "Use --key-algorithm to choose the algorithm."
     key = Gem::Security.create_key("RSA")
-    [key, build_cert(email, key)]
+    [key, build_cert(email, key), "RSA"]
   end
 
   def certificates_matching(filter)

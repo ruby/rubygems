@@ -12,6 +12,10 @@ if Gem.java_platform?
 end
 
 class TestGemCommandsCertCommand < Gem::TestCase
+  ML_DSA_TRUST_POLICY_NOTE = "INFO:  Installing gems signed with this key " \
+                             "under a trust policy (-P) needs RubyGems 4.1 " \
+                             "or later and OpenSSL 3.5 or later."
+
   def setup
     super
 
@@ -116,12 +120,18 @@ Added '/CN=alternate/DC=example'
 
     assert_equal "Don't forget to move the key file to somewhere private!",
                  output.shift
+    assert_equal ML_DSA_TRUST_POLICY_NOTE, output.shift
 
     assert_empty output
     assert_empty @build_ui.error
 
     assert_path_exist File.join(@tempdir, "gem-private_key.pem")
-    assert_path_exist File.join(@tempdir, "gem-public_cert.pem")
+
+    cert_path = File.join(@tempdir, "gem-public_cert.pem")
+    assert_path_exist cert_path
+    cert = OpenSSL::X509::Certificate.new(File.read(cert_path))
+    assert_equal "ML-DSA-65",
+                 Gem::PQCUtilities.key_algorithm_name(cert.public_key)
   end
 
   def test_execute_build_without_default_key_algorithm_support
@@ -256,6 +266,7 @@ Added '/CN=alternate/DC=example'
 
     assert_equal "Don't forget to move the key file to somewhere private!",
                  output.shift
+    assert_equal ML_DSA_TRUST_POLICY_NOTE, output.shift
 
     assert_empty output
     assert_empty @build_ui.error
@@ -335,13 +346,11 @@ Added '/CN=alternate/DC=example'
   end
 
   def test_execute_build_expiration_days
-    omit_unless_support_ml_dsa_key
-    omit_unless_support_ml_dsa_cert
-
     passphrase = "Foo bar"
 
     @cmd.handle_options %W[
       --build nobody@example.com
+      --key-algorithm rsa
       --days 26
     ]
 
