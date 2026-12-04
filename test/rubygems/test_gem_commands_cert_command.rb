@@ -258,6 +258,28 @@ Added '/CN=alternate/DC=example'
     end
   end
 
+  def test_execute_build_key_algorithm_ml_dsa_65_key_without_cert_support
+    omit_unless_support_ml_dsa_key
+    omit_if_support_ml_dsa_cert
+
+    passphrase = "Foo bar"
+
+    @cmd.handle_options %W[--build nobody@example.com --key-algorithm ml-dsa-65]
+
+    @build_ui = Gem::MockGemUi.new "#{passphrase}\n#{passphrase}"
+
+    use_ui @build_ui do
+      e = assert_raise Gem::Security::Exception do
+        @cmd.execute
+      end
+
+      assert_match(/^certificate signing failed:/, e.message)
+    end
+
+    assert_path_not_exist File.join(@tempdir, "gem-private_key.pem")
+    assert_path_not_exist File.join(@tempdir, "gem-public_cert.pem")
+  end
+
   def test_execute_build_bad_email_address
     passphrase = "Foo bar"
     email = "nobody@"

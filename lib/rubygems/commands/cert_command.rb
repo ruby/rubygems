@@ -142,33 +142,21 @@ class Gem::Commands::CertCommand < Gem::Command
       raise Gem::CommandLineError, "Invalid email address #{email}"
     end
 
-    key, key_path = build_key
-    cert_path = build_cert email, key
+    passphrase = ask_for_new_passphrase unless options[:key]
+    key = options[:key] || build_key
+    cert = build_cert email, key
 
+    cert_path = Gem::Security.write_certificate cert, "gem-public_cert.pem"
     say "Certificate: #{cert_path}"
 
-    if key_path
-      say "Private Key: #{key_path}"
-      say "Don't forget to move the key file to somewhere private!"
-    end
+    return if options[:key]
+
+    key_path = Gem::Security.write_private_key key, "gem-private_key.pem", 0o600, passphrase
+    say "Private Key: #{key_path}"
+    say "Don't forget to move the key file to somewhere private!"
   end
 
-  def build_cert(email, key) # :nodoc:
-    expiration_length_days = options[:expiration_length_days] ||
-                             Gem.configuration.cert_expiration_length_days
-
-    cert = Gem::Security.create_cert_email(
-      email,
-      key,
-      Gem::Security::ONE_DAY * expiration_length_days
-    )
-
-    Gem::Security.write_certificate cert, "gem-public_cert.pem"
-  end
-
-  def build_key # :nodoc:
-    return options[:key] if options[:key]
-
+  def ask_for_new_passphrase # :nodoc:
     passphrase = ask_for_password "Passphrase for your Private Key:"
     say "\n"
 
@@ -178,11 +166,23 @@ class Gem::Commands::CertCommand < Gem::Command
     raise Gem::CommandLineError,
           "Passphrase and passphrase confirmation don't match" unless passphrase == passphrase_confirmation
 
-    algorithm = options[:key_algorithm] || Gem::Security::DEFAULT_KEY_ALGORITHM
-    key = Gem::Security.create_key(algorithm)
-    key_path = Gem::Security.write_private_key key, "gem-private_key.pem", 0o600, passphrase
+    passphrase
+  end
 
-    [key, key_path]
+  def build_cert(email, key) # :nodoc:
+    expiration_length_days = options[:expiration_length_days] ||
+                             Gem.configuration.cert_expiration_length_days
+
+    Gem::Security.create_cert_email(
+      email,
+      key,
+      Gem::Security::ONE_DAY * expiration_length_days
+    )
+  end
+
+  def build_key # :nodoc:
+    algorithm = options[:key_algorithm] || Gem::Security::DEFAULT_KEY_ALGORITHM
+    Gem::Security.create_key(algorithm)
   end
 
   def certificates_matching(filter)
