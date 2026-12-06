@@ -547,6 +547,13 @@ module Bundler
     def normalize_options(name, version, opts)
       validate_gem_name!(name)
 
+      if opts.empty? && @platforms.empty? && @install_conditionals.empty?
+        opts["group"] = @groups.empty? ? [:default] : @groups.dup
+        opts["platforms"] = []
+        opts["should_include"] = true
+        return
+      end
+
       normalize_hash(opts)
 
       git_names = @git_sources.keys.map(&:to_s)

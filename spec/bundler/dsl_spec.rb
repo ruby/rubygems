@@ -199,6 +199,16 @@ RSpec.describe Bundler::Dsl do
   end
 
   describe "#gem" do
+    it "keeps the enclosing groups on gems declared without options" do
+      subject.group(:test) do
+        subject.group(:ci) { subject.gem("rake") }
+        subject.gem("rspec")
+      end
+      subject.gem("rack")
+
+      expect(subject.dependencies.map(&:groups)).to eq([[:test, :ci], [:test], [:default]])
+    end
+
     # rubocop:disable Naming/VariableNumber
     [:ruby, :ruby_18, :ruby_19, :ruby_20, :ruby_21, :ruby_22, :ruby_23, :ruby_24, :ruby_25, :ruby_26, :ruby_27,
      :ruby_30, :ruby_31, :ruby_32, :ruby_33, :ruby_34, :ruby_40, :mri, :mri_18, :mri_19, :mri_20, :mri_21, :mri_22, :mri_23, :mri_24,
