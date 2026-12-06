@@ -12,6 +12,13 @@ class Gem::Source
   include Comparable
   include Gem::Text
 
+  autoload :Git,          "rubygems/source/git"
+  autoload :Installed,    "rubygems/source/installed"
+  autoload :Local,        "rubygems/source/local"
+  autoload :Lock,         "rubygems/source/lock"
+  autoload :SpecificFile, "rubygems/source/specific_file"
+  autoload :Vendor,       "rubygems/source/vendor"
+
   FILES = { # :nodoc:
     released: "specs",
     latest: "latest_specs",
@@ -498,10 +505,3 @@ class Gem::Source
     uri.merge(uri.path.gsub(%r{/+$}, "") + "/")
   end
 end
-
-require_relative "source/git"
-require_relative "source/installed"
-require_relative "source/specific_file"
-require_relative "source/local"
-require_relative "source/lock"
-require_relative "source/vendor"

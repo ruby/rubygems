@@ -21,6 +21,16 @@ class TestGemSource < Gem::TestCase
     @source = Gem::Source.new(@gem_repo)
   end
 
+  def test_subclasses_load_on_demand
+    script = <<~RUBY
+      require "rubygems/source"
+      puts $LOADED_FEATURES.grep(%r{/rubygems/source/})
+      puts Gem::Source::Vendor.superclass
+    RUBY
+    output = Gem::Util.popen(*ruby_with_rubygems_in_load_path, "-e", script)
+    assert_equal ["Gem::Source::Installed"], output.lines.map(&:chomp)
+  end
+
   def test_initialize_invalid_uri
     assert_raise Gem::URI::InvalidURIError do
       Gem::Source.new "git@example:a.git"
