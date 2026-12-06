@@ -22,12 +22,14 @@ class TestGemSource < Gem::TestCase
   end
 
   def test_subclasses_load_on_demand
-    script = <<~RUBY
+    script = File.join(@tempdir, "load_source.rb")
+    File.write(script, <<~RUBY)
       require "rubygems/source"
       puts $LOADED_FEATURES.grep(%r{/rubygems/source/})
       puts Gem::Source::Vendor.superclass
     RUBY
-    output = Gem::Util.popen(*ruby_with_rubygems_in_load_path, "-e", script)
+    output = Gem::Util.popen(*ruby_with_rubygems_in_load_path, script)
+    assert_predicate Process.last_status, :success?
     assert_equal ["Gem::Source::Installed"], output.lines.map(&:chomp)
   end
 
