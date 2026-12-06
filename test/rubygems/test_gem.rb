@@ -285,6 +285,9 @@ class TestGem < Gem::TestCase
   end
 
   def test_activate_bin_path_finds_a_dependency_installed_during_activation
+    ruby_abi = Gem.ruby_abi
+    util_pin_ruby_to_abi ruby_abi
+
     app = util_spec("app", "1") do |s|
       s.executables = ["app"]
       s.add_dependency "first"
@@ -297,8 +300,8 @@ class TestGem < Gem::TestCase
     Gem.use_paths @gemhome, other_home
     # Make the change observable on filesystems with second-resolution mtimes.
     File.utime(Time.at(0), Time.at(0), dir)
-    dependency = util_ca_spec "late", "1", "aabbccdd", ruby_abi: Gem.ruby_abi, platform: Gem::Platform.local.to_s
-    abi_dir = File.join(dir, Gem.ruby_abi)
+    dependency = util_ca_spec "late", "1", "aabbccdd", ruby_abi: ruby_abi, platform: Gem::Platform.local.to_s
+    abi_dir = File.join(dir, ruby_abi)
     lookup = Gem::Specification.method(:find_all_by_name)
     install_after_lookup = lambda do |*args|
       spec = lookup.call(*args)
@@ -312,6 +315,8 @@ class TestGem < Gem::TestCase
     Gem::Specification.stub(:find_all_by_name, install_after_lookup) { Gem.activate_bin_path("app", "app") }
 
     assert_equal dependency.full_name, Gem.loaded_specs.fetch("late").full_name
+  ensure
+    util_restore_RUBY_VERSION
   end
 
   def test_activate_bin_path_resolves_eagerly
