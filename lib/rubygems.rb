@@ -239,8 +239,10 @@ module Gem
   def self.find_and_activate_spec_for_exe(name, exec_name, requirements)
     spec = find_spec_for_exe name, exec_name, requirements
     Gem::LOADED_SPECS_MUTEX.synchronize do
-      spec.activate
-      finish_resolve
+      Gem::Specification.with_gemspec_listings(spec) do
+        spec.activate
+        finish_resolve
+      end
     end
     spec
   end

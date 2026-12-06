@@ -259,6 +259,61 @@ class TestGem < Gem::TestCase
     assert_equal "you must supply exec_name", e.message
   end
 
+  def test_activate_bin_path_reuses_gemspec_listings_across_gem_homes
+    app = util_spec("app", "1") do |s|
+      s.executables = ["app"]
+      s.add_dependency "dep"
+    end
+    install_specs app, util_spec("dep", "1", "leaf" => "= 1"), util_spec("leaf", "1")
+
+    other_home = File.join(@tempdir, "other[home]")
+    FileUtils.mkdir_p other_home
+    FileUtils.mv File.join(@gemhome, "specifications"), other_home
+    Gem.use_paths @gemhome, other_home
+    spec_dir = File.join(other_home, "specifications")
+    globs = []
+    glob = Dir.method(:glob)
+    record = lambda do |pattern, **options, &block|
+      globs << pattern if options[:base] == spec_dir
+      glob.call(pattern, **options, &block)
+    end
+
+    Dir.stub(:glob, record) { Gem.activate_bin_path("app", "app") }
+
+    assert_equal %w[app-1 dep-1 leaf-1], loaded_spec_names
+    assert_equal ["app-*.gemspec", "*.gemspec"], globs
+  end
+
+  def test_activate_bin_path_finds_a_dependency_installed_during_activation
+    app = util_spec("app", "1") do |s|
+      s.executables = ["app"]
+      s.add_dependency "first"
+      s.add_dependency "late"
+    end
+    install_specs app, util_spec("first", "1")
+    other_home = File.join(@tempdir, "other")
+    dir = File.join(other_home, "specifications")
+    FileUtils.mkdir_p dir
+    Gem.use_paths @gemhome, other_home
+    # Make the change observable on filesystems with second-resolution mtimes.
+    File.utime(Time.at(0), Time.at(0), dir)
+    dependency = util_ca_spec "late", "1", "aabbccdd", ruby_abi: Gem.ruby_abi, platform: Gem::Platform.local.to_s
+    abi_dir = File.join(dir, Gem.ruby_abi)
+    lookup = Gem::Specification.method(:find_all_by_name)
+    install_after_lookup = lambda do |*args|
+      spec = lookup.call(*args)
+      if args.first == "first" && !File.directory?(abi_dir)
+        FileUtils.mkdir_p abi_dir
+        File.write(File.join(abi_dir, "#{dependency.full_name}.gemspec"), dependency.to_ruby_for_cache)
+      end
+      spec
+    end
+
+    Gem::Specification.stub(:find_all_by_name, install_after_lookup) { Gem.activate_bin_path("app", "app") }
+
+    assert_equal dependency.full_name, Gem.loaded_specs.fetch("late").full_name
+  end
+
   def test_activate_bin_path_resolves_eagerly
     a1 = util_spec "a", "1" do |s|
       s.executables = ["exec"]

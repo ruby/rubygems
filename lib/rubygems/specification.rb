@@ -812,8 +812,45 @@ class Gem::Specification < Gem::BasicSpecification
     end
   end
 
+  def self.with_gemspec_listings(spec) # :nodoc:
+    previous = Thread.current[:gem_specification_listings]
+    return yield if previous || spec.activated? || spec.runtime_dependencies.empty? || Gem.path.one?
+
+    Thread.current[:gem_specification_listings] = {}
+    yield
+  ensure
+    Thread.current[:gem_specification_listings] = previous
+  end
+
   def self.gemspec_stubs_in(dir, pattern) # :nodoc:
-    Gem::Util.glob_files_in_dir(pattern, dir).map {|path| yield path }.select(&:valid?)
+    listings = Thread.current[:gem_specification_listings]
+    paths = if listings && /\A[\w-][\w.-]*-\*\.gemspec\z/.match?(pattern)
+      dir = File.expand_path(dir)
+      names = gemspec_names_in(dir, listings)
+      names.filter_map {|name| File.join(dir, name) if File.fnmatch?(pattern, name, File::FNM_SYSCASE) }
+    else
+      Gem::Util.glob_files_in_dir(pattern, dir)
+    end
+    paths.map {|path| yield path }.select(&:valid?)
+  end
+
+  def self.gemspec_names_in(dir, listings) # :nodoc:
+    watched, stamp, names = listings[dir]
+    return names if watched && File.mtime(watched) == stamp
+
+    # Watch the parent before checking for a newly created ABI directory.
+    watched = File.dirname(dir)
+    stamp = File.mtime(watched)
+    if File.directory?(dir)
+      watched = dir
+      stamp = File.mtime(dir)
+    end
+    names = Dir.glob("*.gemspec", base: dir)
+    listings[dir] = [watched, stamp, names]
+    names
+  rescue Errno::ENOENT, Errno::ENOTDIR, Errno::EACCES
+    listings.delete(dir)
+    Dir.glob("*.gemspec", base: dir)
   end
 
   def self.each_spec(dirs) # :nodoc:
