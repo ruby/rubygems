@@ -185,7 +185,7 @@ RSpec.describe "bundle outdated" do
     end
 
     it "works when the bundle is up to date" do
-      bundle "outdated --group"
+      bundle "outdated --group default"
       expect(out).to end_with("Bundle up to date!")
     end
 
@@ -227,6 +227,19 @@ RSpec.describe "bundle outdated" do
         Gem            Current  Latest  Requested  Groups             Release Date
         activesupport  2.3.5    3.0     = 2.3.5    development, test
         duradura       7.0      8.0     = 7.0      development, test
+      TABLE
+
+      expect(out).to end_with(expected_output)
+    end
+
+    it "returns a sorted list of outdated gems from several groups" do
+      test_group_option("default test")
+
+      expected_output = <<~TABLE.strip
+        Gem            Current  Latest  Requested  Groups             Release Date
+        activesupport  2.3.5    3.0     = 2.3.5    development, test
+        duradura       7.0      8.0     = 7.0      development, test
+        terranova      8        9       = 8        default
       TABLE
 
       expect(out).to end_with(expected_output)
