@@ -189,6 +189,11 @@ RSpec.describe "bundle outdated" do
       expect(out).to end_with("Bundle up to date!")
     end
 
+    it "fails when no group is given" do
+      bundle "outdated --group", raise_on_error: false
+      expect(err).to include("No value provided for option '--group'")
+    end
+
     it "works when only out of date gems are not in given group" do
       update_repo2 do
         build_gem "terranova", "9"
