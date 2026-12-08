@@ -46,7 +46,8 @@ are up to date, Bundler will exit with a status of 0. Otherwise, it will exit 1.
    Use minimal formatting for more parseable output.
 
 * `--group=<list>`:
-  A space-separated list of groups of gems to list.
+  A space-separated list of groups of gems to list. Name gems before this
+  option, as in `bundle outdated rails --group default`.
 
 * `--groups`:
   List gems organized by groups.
