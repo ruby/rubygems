@@ -118,6 +118,7 @@ class Gem::Resolver
     @root_version = Gem::PubGrub::Package.root_version
 
     @packages = {}
+    @stable_version_available = {}
 
     @unfiltered_specs = Hash.new {|h, name| h[name] = find_unfiltered_specs_for(name) }
     @all_specs = Hash.new {|h, name| h[name] = filter_specs(@unfiltered_specs[name]) }
@@ -240,7 +241,9 @@ class Gem::Resolver
          (@set.respond_to?(:prerelease) && @set.prerelease) ||
          range_admits_prerelease?(range)
         candidates
-      elsif @all_versions[package].any? {|v| !v.prerelease? }
+      elsif candidates.none?(&:prerelease?)
+        candidates
+      elsif stable_version_available?(package)
         candidates.reject(&:prerelease?)
       else
         # Only prereleases exist for this gem; fall back to them so
@@ -451,6 +454,20 @@ class Gem::Resolver
   def dependencies_loaded?(package, version)
     @cached_dependencies[package].key?(version) ||
       !deferred_metadata?(spec_for(package.to_s, version))
+  end
+
+  ##
+  # Whether a stable version that fits this Ruby and RubyGems exists, for
+  # #versions_for to drop prereleases.  Deferred ones are read newest first
+  # and only until one fits.
+
+  def stable_version_available?(package)
+    @stable_version_available.fetch(package) do
+      stable = @all_specs[package.to_s].reject {|s| s.version.prerelease? }
+      @stable_version_available[package] =
+        @soft_missing || stable.any? {|s| !deferred_metadata?(s) } ||
+        stable.sort_by(&:version).reverse_each.any? {|s| metadata_satisfied?(s) }
+    end
   end
 
   ##

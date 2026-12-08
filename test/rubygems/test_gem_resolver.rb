@@ -378,6 +378,22 @@ class TestGemResolver < Gem::TestCase
     assert_match(/b 2 requires Ruby >= 999.0/, e.message)
   end
 
+  def test_resolve_index_set_prerelease_when_stable_version_has_unmet_ruby_version
+    spec_fetcher do |fetcher|
+      fetcher.spec "a", 1 do |s|
+        s.add_dependency "b", ">= 2"
+      end
+      fetcher.spec "b", 1 do |s|
+        s.required_ruby_version = ">= 999.0"
+      end
+      fetcher.spec "b", "3.pre"
+    end
+
+    res = Gem::Resolver.new [make_dep("a")], Gem::Resolver::IndexSet.new
+
+    assert_equal %w[a-1 b-3.pre], res.resolve.map(&:full_name).sort
+  end
+
   def test_no_overlap_specifically
     a = util_spec "a", "1"
     b = util_spec "b", "1"
