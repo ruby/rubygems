@@ -251,6 +251,7 @@ module Gem
 
     Gem.loaded_specs.each_value.all? do |loaded|
       next false unless loaded.runtime_dependencies.empty?
+      next false if loaded.ignored?
       next false unless loaded.required_ruby_version.satisfied_by?(Gem.ruby_version)
       next false unless loaded.required_rubygems_version.satisfied_by?(Gem.rubygems_version)
       next false unless Gem::Platform.installable?(loaded)
