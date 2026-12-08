@@ -394,6 +394,16 @@ class TestGemResolver < Gem::TestCase
     assert_equal %w[a-1 b-3.pre], res.resolve.map(&:full_name).sort
   end
 
+  def test_deferred_metadata_excludes_local_gems
+    res = Gem::Resolver.new [make_dep("a")], Gem::Resolver::IndexSet.new
+    version = Gem::Version.new 1
+    local = Gem::Resolver::IndexSpecification.new nil, "a", version, Gem::Source::Local.new, "ruby"
+    remote = Gem::Resolver::IndexSpecification.new nil, "a", version, Gem::Source.new(@gem_repo), "ruby"
+
+    refute res.send(:deferred_metadata?, local)
+    assert res.send(:deferred_metadata?, remote)
+  end
+
   def test_no_overlap_specifically
     a = util_spec "a", "1"
     b = util_spec "b", "1"

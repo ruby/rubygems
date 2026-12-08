@@ -413,10 +413,10 @@ class Gem::Resolver
   # A legacy index lists only name, version and platform, so reading the Ruby
   # and RubyGems requirements of its specs downloads their gemspecs.
   # #filter_specs keeps them, and #unmet_metadata_incompatibility checks a
-  # version only when the solver tries it.
+  # version only when the solver tries it.  A local .gem needs no download.
 
   def deferred_metadata?(spec)
-    Gem::Resolver::IndexSpecification === spec
+    Gem::Resolver::IndexSpecification === spec && !(Gem::Source::Local === spec.source)
   end
 
   ##
