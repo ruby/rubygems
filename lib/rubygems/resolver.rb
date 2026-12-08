@@ -120,8 +120,21 @@ class Gem::Resolver
     @packages = {}
 
     @unfiltered_specs = Hash.new {|h, name| h[name] = find_unfiltered_specs_for(name) }
-    @unmet_metadata_specs = []
-    reset_caches
+    @all_specs = Hash.new {|h, name| h[name] = filter_specs(@unfiltered_specs[name]) }
+    @all_versions = Hash.new {|h, pkg| h[pkg] = @all_specs[pkg.to_s].map(&:version).uniq.sort }
+    @sorted_versions = Hash.new do |h, pkg|
+      h[pkg] = Gem::PubGrub::Package.root?(pkg) ? [@root_version] : @all_versions[pkg]
+    end
+    @cached_dependencies = Hash.new do |h, pkg|
+      h[pkg] = if Gem::PubGrub::Package.root?(pkg)
+        { @root_version => root_dependencies }
+      else
+        Hash.new {|v, ver| v[ver] = compute_dependencies(pkg, ver) }
+      end
+    end
+    @version_to_index = Hash.new {|h, pkg| h[pkg] = @sorted_versions[pkg].each_with_index.to_h }
+    @versions_for_cache = Hash.new {|h, pkg| h[pkg] = {} }
+    @spec_for_cache = Hash.new {|h, name| h[name] = build_spec_for_cache(name) }
   end
 
   ##
@@ -149,7 +162,13 @@ class Gem::Resolver
       raise exc
     end
 
-    result = solve
+    solver = Gem::PubGrub::VersionSolver.new(
+      source: self,
+      root: @root_package,
+      strategy: Gem::Resolver::Strategy.new(self),
+      logger: make_logger
+    )
+    result = solver.solve
 
     # Convert to Array<ActivationRequest>
     needed_by_name = @needed.group_by(&:name)
@@ -251,6 +270,10 @@ class Gem::Resolver
   end
 
   def incompatibilities_for(package, version)
+    if (unmet = unmet_metadata_incompatibility(package, version))
+      return [unmet]
+    end
+
     package_deps = @cached_dependencies[package]
     sorted_versions = @sorted_versions[package]
     package_deps[version].filter_map do |dep_package_name, dep_constraint|
@@ -333,51 +356,6 @@ class Gem::Resolver
 
   private
 
-  def reset_caches
-    @all_specs = Hash.new {|h, name| h[name] = filter_specs(@unfiltered_specs[name]) }
-    @all_versions = Hash.new {|h, pkg| h[pkg] = @all_specs[pkg.to_s].map(&:version).uniq.sort }
-    @sorted_versions = Hash.new do |h, pkg|
-      h[pkg] = Gem::PubGrub::Package.root?(pkg) ? [@root_version] : @all_versions[pkg]
-    end
-    @cached_dependencies = Hash.new do |h, pkg|
-      h[pkg] = if Gem::PubGrub::Package.root?(pkg)
-        { @root_version => root_dependencies }
-      else
-        Hash.new {|v, ver| v[ver] = compute_dependencies(pkg, ver) }
-      end
-    end
-    @version_to_index = Hash.new {|h, pkg| h[pkg] = @sorted_versions[pkg].each_with_index.to_h }
-    @versions_for_cache = Hash.new {|h, pkg| h[pkg] = {} }
-    @spec_for_cache = Hash.new {|h, name| h[name] = build_spec_for_cache(name) }
-  end
-
-  ##
-  # Runs the solver. Specs from a legacy index reach the solver without a
-  # Ruby and RubyGems requirement check (see #filter_specs), so check the
-  # selected ones here and solve again without those that do not fit.
-
-  def solve
-    loop do
-      solver = Gem::PubGrub::VersionSolver.new(
-        source: self,
-        root: @root_package,
-        strategy: Gem::Resolver::Strategy.new(self),
-        logger: make_logger
-      )
-      result = solver.solve
-
-      unmet = result.filter_map do |package, version|
-        next if Gem::PubGrub::Package.root?(package)
-        spec = spec_for(package.to_s, version)
-        spec if deferred_metadata?(spec) && !metadata_satisfied?(spec)
-      end
-      return result if unmet.empty?
-
-      @unmet_metadata_specs.concat unmet
-      reset_caches
-    end
-  end
-
   def package_for(name)
     @packages[name] ||= Gem::PubGrub::Package.new(name)
   end
@@ -411,11 +389,8 @@ class Gem::Resolver
     filtered = select_local_platforms(specs)
 
     unless @soft_missing
-      filtered -= @unmet_metadata_specs
       filtered = filtered.select do |s|
         deferred_metadata?(s) || metadata_satisfied?(s)
-      rescue StandardError
-        true
       end
     end
 
@@ -424,28 +399,58 @@ class Gem::Resolver
     filtered
   end
 
-  ##
-  # A legacy index lists only name, version and platform. Reading the Ruby and
-  # RubyGems requirements of such a spec downloads its gemspec, so #solve
-  # checks them for the selected versions and not for every listed version.
-
-  def deferred_metadata?(spec)
-    !@soft_missing && Gem::Resolver::IndexSpecification === spec
-  end
-
-  ##
-  # #incompatibilities_for widens a dependency to the neighbouring versions
-  # that share it. With a legacy index that downloads the gemspec of each
-  # neighbour, so only widen over versions that need no download.
-
-  def dependencies_loaded?(package, version)
-    @cached_dependencies[package].key?(version) ||
-      !(Gem::Resolver::IndexSpecification === spec_for(package.to_s, version))
-  end
-
   def metadata_satisfied?(spec)
     spec.required_ruby_version.satisfied_by?(Gem.ruby_version) &&
       spec.required_rubygems_version.satisfied_by?(Gem.rubygems_version)
+  rescue StandardError
+    true
+  end
+
+  ##
+  # A legacy index lists only name, version and platform, so reading the Ruby
+  # and RubyGems requirements of its specs downloads their gemspecs.
+  # #filter_specs keeps them, and #unmet_metadata_incompatibility checks a
+  # version only when the solver tries it.
+
+  def deferred_metadata?(spec)
+    Gem::Resolver::IndexSpecification === spec
+  end
+
+  ##
+  # An unmet candidate gives way to another one of the same version, and the
+  # version is rejected when none is left.
+
+  def unmet_metadata_incompatibility(package, version)
+    return if @soft_missing || Gem::PubGrub::Package.root?(package)
+
+    name = package.to_s
+    unmet = nil
+    while deferred_metadata?(spec = spec_for(name, version)) && !metadata_satisfied?(spec)
+      unmet = spec
+      @all_specs[name].delete_if {|s| s.equal?(spec) }
+      @spec_for_cache[name] = build_spec_for_cache(name)
+    end
+    return unless unmet && spec.nil?
+
+    requirements = []
+    unless unmet.required_ruby_version.satisfied_by?(Gem.ruby_version)
+      requirements << "Ruby #{unmet.required_ruby_version} (you have #{Gem.ruby_version})"
+    end
+    unless unmet.required_rubygems_version.satisfied_by?(Gem.rubygems_version)
+      requirements << "RubyGems #{unmet.required_rubygems_version} (you have #{Gem.rubygems_version})"
+    end
+
+    constraint = Gem::PubGrub::VersionConstraint.exact(package, version)
+    Gem::Resolver::Incompatibility.new(
+      [Gem::PubGrub::Term.new(constraint, true)],
+      cause: Gem::PubGrub::Incompatibility::NoVersions.new(constraint),
+      custom_explanation: "#{name} #{version} requires #{requirements.join(" and ")}"
+    )
+  end
+
+  def dependencies_loaded?(package, version)
+    @cached_dependencies[package].key?(version) ||
+      !deferred_metadata?(spec_for(package.to_s, version))
   end
 
   ##

@@ -338,6 +338,46 @@ class TestGemResolver < Gem::TestCase
     assert_equal %w[a-2], res.resolve.map(&:full_name)
   end
 
+  def test_resolve_index_set_falls_back_to_variant_of_same_version
+    spec_fetcher do |fetcher|
+      fetcher.spec "a", 1 do |s|
+        s.add_dependency "b", ">= 1"
+      end
+      fetcher.spec "b", 1
+      fetcher.spec "b", 2
+      fetcher.spec "b", 2 do |s|
+        s.platform = Gem::Platform.local
+        s.required_ruby_version = ">= 999.0"
+        s.add_dependency "c", ">= 1"
+      end
+    end
+
+    res = Gem::Resolver.new [make_dep("a")], Gem::Resolver::IndexSet.new
+
+    assert_equal %w[a-1 b-2], res.resolve.map(&:full_name).sort
+  end
+
+  def test_resolve_index_set_names_ruby_requirement_of_dependency
+    spec_fetcher do |fetcher|
+      fetcher.spec "a", 1 do |s|
+        s.add_dependency "b", "= 2"
+      end
+      fetcher.spec "b", 2 do |s|
+        s.required_ruby_version = ">= 999.0"
+        s.add_dependency "c", ">= 5"
+      end
+      fetcher.spec "c", 1
+    end
+
+    res = Gem::Resolver.new [make_dep("a")], Gem::Resolver::IndexSet.new
+
+    e = assert_raise Gem::DependencyResolutionError do
+      res.resolve
+    end
+
+    assert_match(/b 2 requires Ruby >= 999.0/, e.message)
+  end
+
   def test_no_overlap_specifically
     a = util_spec "a", "1"
     b = util_spec "b", "1"
