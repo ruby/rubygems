@@ -2,6 +2,51 @@
 
 Bundler's changelog before 4.0.0, when it was versioned separately from RubyGems, is in [doc/CHANGELOG-bundler-2.x.md](https://github.com/ruby/rubygems/blob/master/doc/CHANGELOG-bundler-2.x.md).
 
+## 4.1.2 / 2026-12-09
+
+### RubyGems
+
+#### Enhancements:
+
+* Verify cached gems against the compact index checksum. Pull request [#10197](https://github.com/ruby/rubygems/pull/10197) by Hiroshi SHIBATA
+* Ask for a gem scope when customising API key scopes in `gem signin`. Pull request [#10192](https://github.com/ruby/rubygems/pull/10192) by Hiroshi SHIBATA and Jenny Shen
+* Explain why `gem install` picks an older version. Pull request [#10153](https://github.com/ruby/rubygems/pull/10153) by Hiroshi SHIBATA
+* Add RSA and ML-DSA signed gem tests to gem install and update commands. Pull request [#10165](https://github.com/ruby/rubygems/pull/10165) by nbifrye
+* Rubygems: Change DEFAULT_KEY_ALGORITHM to ML-DSA-65. Pull request [#10174](https://github.com/ruby/rubygems/pull/10174) by Jun Aruga and Hiroshi SHIBATA
+* Clean control characters from file names in gem contents. Pull request [#10170](https://github.com/ruby/rubygems/pull/10170) by Hiroshi SHIBATA
+* Remove the Kernel#warn override. Pull request [#10155](https://github.com/ruby/rubygems/pull/10155) by Hiroshi SHIBATA
+* Installs bundler 4.1.2 as a default gem.
+
+#### Bug fixes:
+
+* Compare allowed_push_host host names case-insensitively. Pull request [#10195](https://github.com/ruby/rubygems/pull/10195) by Hiroshi SHIBATA
+* Check allowed_push_host before signing in on gem push. Pull request [#10194](https://github.com/ruby/rubygems/pull/10194) by Hiroshi SHIBATA
+* Pass --[no-]env-shebang given to gem update --system on to setup.rb. Pull request [#10152](https://github.com/ruby/rubygems/pull/10152) by Hiroshi SHIBATA
+* Fetch only the selected gemspecs when resolving from legacy indexes. Pull request [#10141](https://github.com/ruby/rubygems/pull/10141) by Américo Duarte and Hiroshi SHIBATA
+* Exit with an error when gem update --system fails to install RubyGems. Pull request [#10177](https://github.com/ruby/rubygems/pull/10177) by Sourya Singh
+* Skip publish time lookups for up-to-date gems in `gem outdated --cooldown`. Pull request [#10181](https://github.com/ruby/rubygems/pull/10181) by Andrew Nesbitt
+* Refuse git sources in `gem install -g`. Pull request [#10149](https://github.com/ruby/rubygems/pull/10149) by Hiroshi SHIBATA
+* Compare the port when checking allowed_push_host. Pull request [#10150](https://github.com/ruby/rubygems/pull/10150) by Hiroshi SHIBATA
+* Exit with status 1 on an invalid uninstall selection. Pull request [#10142](https://github.com/ruby/rubygems/pull/10142) by Hiroshi SHIBATA
+
+### Bundler
+
+#### Enhancements:
+
+* Accept several groups in `bundle outdated --group`. Pull request [#10191](https://github.com/ruby/rubygems/pull/10191) by Hiroshi SHIBATA
+* Replace control characters in gem metadata printed by Bundler. Pull request [#10171](https://github.com/ruby/rubygems/pull/10171) by Hiroshi SHIBATA
+* Show the git commands run for git sources in verbose output. Pull request [#10151](https://github.com/ruby/rubygems/pull/10151) by Hiroshi SHIBATA
+
+#### Bug fixes:
+
+* Register locked plugins that are installed but missing from the plugin index. Pull request [#10090](https://github.com/ruby/rubygems/pull/10090) by Samer Masry
+* Redact escaped git credentials from command error messages. Pull request [#10196](https://github.com/ruby/rubygems/pull/10196) by Hiroshi SHIBATA
+* End the git checkout debug message with a newline. Pull request [#10193](https://github.com/ruby/rubygems/pull/10193) by Hiroshi SHIBATA
+* Refuse an unchecksummed platform gem for a ruby-only row in frozen mode. Pull request [#10154](https://github.com/ruby/rubygems/pull/10154) by Hiroshi SHIBATA
+* Skip Bundler restarts for Ruby programs read from stdin. Pull request [#10190](https://github.com/ruby/rubygems/pull/10190) by RemiKG
+* Generate Bundler’s versioned predicates from base platforms only. Pull request [#10184](https://github.com/ruby/rubygems/pull/10184) by Andrew Nesbitt
+* Resolve local Git overrides from the Bundler project root. Pull request [#10140](https://github.com/ruby/rubygems/pull/10140) by Oikantik Basu and Hiroshi SHIBATA
+
 ## 4.0.25 / 2026-11-25
 
 ### RubyGems
