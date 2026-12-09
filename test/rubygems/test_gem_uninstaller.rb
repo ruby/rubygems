@@ -86,6 +86,21 @@ class TestGemUninstaller < Gem::InstallerTestCase
     refute File.exist? executable
   end
 
+  def test_remove_executables_cleans_escape_sequences
+    @user_spec.executables = ["executable\e[2J\e]52;c;payload\a"]
+
+    uninstaller = Gem::Uninstaller.new nil
+
+    ui = Gem::MockGemUi.new "y\n"
+
+    use_ui ui do
+      uninstaller.remove_executables @user_spec
+    end
+
+    refute_match(/\e/, ui.output)
+    assert_match(/executable\.\[2J\.\]52;c;payload\./, ui.output)
+  end
+
   def test_remove_executables_force_remove_missing_bin_dir
     uninstaller = Gem::Uninstaller.new nil, executables: true
 
