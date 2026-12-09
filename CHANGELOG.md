@@ -6,6 +6,11 @@ Bundler's changelog before 4.0.0, when it was versioned separately from RubyGems
 
 ### RubyGems
 
+#### Performance:
+
+* Skip dependency resolution for verified dependency-free Bundler startup. Pull request [#10183](https://github.com/ruby/rubygems/pull/10183) by Andrew Nesbitt and Hiroshi SHIBATA
+* Reuse compact index metadata when installing multiple gems. Pull request [#10180](https://github.com/ruby/rubygems/pull/10180) by Andrew Nesbitt
+
 #### Enhancements:
 
 * Verify cached gems against the compact index checksum. Pull request [#10197](https://github.com/ruby/rubygems/pull/10197) by Hiroshi SHIBATA
@@ -30,6 +35,12 @@ Bundler's changelog before 4.0.0, when it was versioned separately from RubyGems
 * Exit with status 1 on an invalid uninstall selection. Pull request [#10142](https://github.com/ruby/rubygems/pull/10142) by Hiroshi SHIBATA
 
 ### Bundler
+
+#### Performance:
+
+* Reuse the Gemfile path when building a Bundler definition. Pull request [#10186](https://github.com/ruby/rubygems/pull/10186) by Andrew Nesbitt
+* Read the lockfile line by line instead of splitting it twice. Pull request [#10003](https://github.com/ruby/rubygems/pull/10003) by Lawrence Lin and Hiroshi SHIBATA
+* Check the gem name before building a version requirement. Pull request [#10187](https://github.com/ruby/rubygems/pull/10187) by Andrew Nesbitt
 
 #### Enhancements:
 
