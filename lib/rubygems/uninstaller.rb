@@ -220,7 +220,7 @@ class Gem::Uninstaller
 
     remove = if @force_executables.nil?
       ask_yes_no("Remove executables:\n" \
-                 "\t#{executables.join ", "}\n\n" \
+                 "\t#{executables.map {|exe_name| clean_text(exe_name) }.join ", "}\n\n" \
                  "in addition to the gem?",
                  true)
     else
@@ -231,7 +231,7 @@ class Gem::Uninstaller
       raise Gem::FilePermissionError, bin_dir unless File.writable? bin_dir
 
       executables.each do |exe_name|
-        say "Removing #{exe_name}"
+        say "Removing #{clean_text(exe_name)}"
 
         exe_file = File.join bin_dir, exe_name
 
