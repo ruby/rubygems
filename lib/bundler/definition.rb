@@ -561,10 +561,7 @@ module Bundler
     end
 
     def normalize_platforms
-      resolve.normalize_platforms!(current_dependencies, platforms)
-
-      @resolve = SpecSet.new(resolve.for(current_dependencies, @platforms))
-      @resolve.assign_content_addresses!(@ruby_abis, normalize: true)
+      @resolve = normalized_resolution(resolve)
     end
 
     def ruby_abis
@@ -738,6 +735,18 @@ module Bundler
 
     def should_add_extra_platforms?
       !lockfile_exists? && Bundler::MatchPlatform.generic_local_platform_is_ruby? && !Bundler.settings[:force_ruby_platform]
+    end
+
+    def normalize_resolved_platforms?
+      Bundler.settings[:normalize_platforms] && !sources.local_mode? && !@prefer_local && !Bundler.settings[:force_ruby_platform] &&
+        @new_platforms.empty? && @removed_platforms.empty?
+    end
+
+    def normalized_resolution(specs)
+      specs.normalize_platforms!(current_dependencies, platforms)
+      normalized = SpecSet.new(specs.for(current_dependencies, platforms))
+      normalized.assign_content_addresses!(@ruby_abis, normalize: true)
+      normalized
     end
 
     def lockfile_exists?
@@ -939,6 +948,8 @@ module Bundler
           @platforms.delete(Bundler.local_platform)
         end
       end
+
+      return normalized_resolution(result) if normalize_resolved_platforms?
 
       if should_add_extra_platforms?
         result.add_extra_platforms!(platforms, prefer_local: @prefer_local)

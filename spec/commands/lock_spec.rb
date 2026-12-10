@@ -2970,6 +2970,60 @@ RSpec.describe "bundle lock" do
     end
   end
 
+  describe "the normalize_platforms setting" do
+    before do
+      build_repo4 do
+        build_gem "mygem", "1.0"
+        build_gem "mygem", "2.0"
+        build_gem("mygem", "2.0") {|s| s.platform = "arm64-darwin" }
+      end
+
+      gemfile <<~G
+        source "https://gem.repo4"
+        gem "mygem", "2.0"
+      G
+
+      lockfile <<~L
+        GEM
+          remote: https://gem.repo4/
+          specs:
+            mygem (1.0)
+
+        PLATFORMS
+          ruby
+          x86_64-linux
+
+        DEPENDENCIES
+          mygem (= 1.0)
+
+        BUNDLED WITH
+          #{Bundler::VERSION}
+      L
+    end
+
+    it "keeps the existing platforms by default" do
+      simulate_platform("x86_64-linux") { bundle "install" }
+      expect(the_bundle.locked_platforms).to match_array(%w[ruby x86_64-linux])
+    end
+
+    it "adds a newly supported platform when installing the updated gem" do
+      bundle_config "normalize_platforms true"
+      simulate_platform("x86_64-linux") { bundle "install" }
+      expect(the_bundle.locked_platforms).to include("arm64-darwin")
+      expect(lockfile).to include("mygem (2.0-arm64-darwin)")
+
+      normalized = lockfile
+      simulate_platform("x86_64-linux") { bundle "lock --normalize-platforms" }
+      expect(lockfile).to eq(normalized)
+    end
+
+    it "honors an explicit platform removal while resolving" do
+      bundle_config "normalize_platforms true"
+      simulate_platform("x86_64-linux") { bundle "lock --remove-platform x86_64-linux" }
+      expect(the_bundle.locked_platforms).to eq(["ruby"])
+    end
+  end
+
   describe "--normalize-platforms on linux" do
     let(:normalized_lockfile) do
       <<~L
