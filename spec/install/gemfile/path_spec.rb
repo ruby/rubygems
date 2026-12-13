@@ -1011,5 +1011,27 @@ RSpec.describe "bundle install with explicit source paths" do
       expect(foo_file).to be_file
       expect(bar_file).to be_file
     end
+
+    it "loads the plugin of a path gem instead of the plugin of an installed copy" do
+      installed_file = home("installed_foo_plugin_loaded")
+      path_file = home("path_foo_plugin_loaded")
+
+      build_gem "foo", "1.0", to_system: true do |s|
+        s.write("lib/rubygems_plugin.rb", "require 'fileutils'; FileUtils.touch('#{installed_file}')")
+      end
+
+      build_lib "foo" do |s|
+        s.write("lib/rubygems_plugin.rb", "require 'fileutils'; FileUtils.touch('#{path_file}')")
+      end
+
+      expect(installed_file).not_to be_file
+
+      install_gemfile <<-G
+        gem "foo", :path => "#{lib_path("foo-1.0")}"
+      G
+
+      expect(path_file).to be_file
+      expect(installed_file).not_to be_file
+    end
   end
 end
