@@ -655,6 +655,11 @@ class TestGemSafeYAML < Gem::TestCase
     assert_equal({ "key" => "[none]" }, result)
   end
 
+  def test_non_specific_tag_on_quoted_mapping_key
+    assert_equal [{ "a" => "b" }], yaml_load("- ! 'a': 'b'\n")
+    assert_equal({ "a: b" => "c" }, yaml_load("! \"a: b\": c\n"))
+  end
+
   def test_dump_quotes_dollar_sign_values
     # Values starting with $ should be quoted to preserve them as strings
     yaml = yaml_dump({ "BUNDLE_FOO" => "$BUILD_DIR", "BUNDLE_BAR" => "baz" })
