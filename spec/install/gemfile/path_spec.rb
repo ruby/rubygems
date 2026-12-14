@@ -1012,7 +1012,7 @@ RSpec.describe "bundle install with explicit source paths" do
       expect(bar_file).to be_file
     end
 
-    it "loads the plugin of a path gem instead of the plugin of an installed copy" do
+    it "loads the plugin of a path gem instead of the plugin of an installed copy", rubygems: ">= 4.2.0.a" do
       installed_file = home("installed_foo_plugin_loaded")
       path_file = home("path_foo_plugin_loaded")
 
