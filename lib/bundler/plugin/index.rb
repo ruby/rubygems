@@ -52,7 +52,7 @@ module Bundler
       # @param [Array<String>] commands that are handled by the plugin
       # @param [Array<String>] sources that are handled by the plugin
       def register_plugin(name, path, load_paths, commands, sources, hooks)
-        old_commands = @commands.dup
+        old_state = [@commands.dup, @sources.dup, @hooks.transform_values(&:dup), @plugin_paths.dup, @load_paths.dup]
 
         common = commands & @commands.keys
         raise CommandConflict.new(name, common) unless common.empty?
@@ -71,7 +71,7 @@ module Bundler
         @load_paths[name] = load_paths
         save_index
       rescue StandardError
-        @commands = old_commands
+        @commands, @sources, @hooks, @plugin_paths, @load_paths = old_state
         raise
       end
 
