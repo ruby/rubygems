@@ -685,6 +685,21 @@ RSpec.describe "bundler plugin install" do
 
         expect(lockfile).to include("myrack (1.0.0)")
       end
+
+      it "loads the bundle when the plugin index cannot be written" do
+        FileUtils.rm_rf(bundled_app(".bundle"))
+        FileUtils.chmod(0o555, bundled_app)
+
+        ruby <<-RUBY
+          require "bundler/setup"
+          puts "loaded"
+        RUBY
+
+        expect(out).to include("loaded")
+        expect(bundled_app(".bundle")).not_to exist
+      ensure
+        FileUtils.chmod(0o755, bundled_app)
+      end
     end
   end
 

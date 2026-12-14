@@ -208,8 +208,10 @@ module Bundler
         }
 
         require_relative "../../rubygems/yaml_serializer/core"
+        SharedHelpers.filesystem_access(index_file.dirname, :create) do |dir|
+          FileUtils.mkdir_p(dir)
+        end
         SharedHelpers.filesystem_access(index_file) do |index_f|
-          FileUtils.mkdir_p(index_f.dirname)
           File.open(index_f, "w") {|f| f.puts Gem::YAMLSerializer.dump(index) }
         end
       end
