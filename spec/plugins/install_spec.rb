@@ -701,6 +701,51 @@ RSpec.describe "bundler plugin install" do
         FileUtils.chmod(0o755, bundled_app)
       end
     end
+
+    context "when an installed source plugin is shadowed by a registered plugin" do
+      before do
+        mpath_plugin = <<-RUBY
+          class MPath < Bundler::Plugin::API
+            source "mpath"
+
+            def fetch_gemspec_files
+              []
+            end
+          end
+        RUBY
+
+        update_repo2 do
+          build_plugin "another-mpath" do |s|
+            s.write "plugins.rb", mpath_plugin
+          end
+          build_plugin "bundler-source-mpath" do |s|
+            s.write "plugins.rb", mpath_plugin
+          end
+        end
+
+        install_gemfile <<-G
+          source 'https://gem.repo2'
+          plugin 'another-mpath'
+          gem 'bundler-source-mpath'
+        G
+
+        gemfile <<-G
+          source 'https://gem.repo2'
+          plugin 'another-mpath'
+          source "#{lib_path("a-path-gem-1.0")}", :type => :mpath do
+          end
+          plugin 'bundler-source-mpath'
+        G
+      end
+
+      it "does not remove the installed gem while registering plugins" do
+        bundle "exec ruby -e \"puts :loaded\""
+
+        expect(out).to include("loaded")
+
+        expect(default_bundle_path("gems", "bundler-source-mpath-1.0")).to exist
+      end
+    end
   end
 
   context "inline gemfiles" do

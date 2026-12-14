@@ -171,7 +171,9 @@ module Bundler
       return false if definition.missing_specs?
 
       specs = definition.specs.each_with_object({}) {|spec, hash| hash[spec.name] = spec }
-      save_plugins specs.slice(*names), builder.inferred_plugins
+      # Without optional plugins a conflict fails the registration instead of
+      # removing the gem, which may belong to the shared gem environment.
+      save_plugins specs.slice(*names)
       names.any? {|name| index.installed?(name) }
     rescue BundlerError => e
       Bundler.ui.debug "Could not register the installed plugins #{names&.join(", ")}: #{e.message}"
