@@ -148,10 +148,11 @@ module Gem
         elsif QUOTED_KEY_RE.match?(line, pos)
           # A mapping whose key is quoted, e.g. '"have: colon": value'.
           parse_mapping(indent, anchor)
-        elsif (/\G"/.match?(line, pos) && line.end_with?("\"")) ||
-              (/\G'/.match?(line, pos) && line.end_with?("'"))
-          # A whole-line quoted scalar, e.g. '"system: foo: bar"'. It may
-          # contain ": ", so it must be checked before MAPPING_KEY_RE.
+        elsif (/\G(?:! )?"/.match?(line, pos) && line.end_with?("\"")) ||
+              (/\G(?:! )?'/.match?(line, pos) && line.end_with?("'"))
+          # A whole-line quoted scalar, e.g. '"system: foo: bar"' or
+          # "! 'pg: foo'". It may contain ": ", so it must be checked before
+          # MAPPING_KEY_RE.
           parse_plain_scalar(indent, anchor)
         elsif MAPPING_KEY_RE.match?(line, pos) && !RUBY_OBJECT_TAG_RE.match?(line, pos)
           parse_mapping(indent, anchor)

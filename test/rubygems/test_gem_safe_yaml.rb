@@ -655,6 +655,16 @@ class TestGemSafeYAML < Gem::TestCase
     assert_equal({ "key" => "[none]" }, result)
   end
 
+  def test_non_specific_tag_on_quoted_scalar_with_colon
+    # rdoc_options of pg 0.14.0, as old Psych wrote them
+    yaml = <<~YAML
+      - ! 'pg: The Ruby Interface to PostgreSQL'
+      - ! "pg: double: quoted"
+    YAML
+    assert_equal ["pg: The Ruby Interface to PostgreSQL", "pg: double: quoted"], yaml_load(yaml)
+    assert_equal "pg: x", yaml_load("! 'pg: x'\n")
+  end
+
   def test_non_specific_tag_on_quoted_mapping_key
     assert_equal [{ "a" => "b" }], yaml_load("- ! 'a': 'b'\n")
     assert_equal({ "a: b" => "c" }, yaml_load("! \"a: b\": c\n"))
