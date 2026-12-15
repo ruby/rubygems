@@ -20,7 +20,7 @@ module Bundler
 
       gemfile = Bundler.default_gemfile
       # The Gemfile's `lockfile` method can point to another file, or turn it off with `false`
-      lockfile = Bundler.definition.lockfile && Pathname.new(Bundler.definition.lockfile)
+      lockfile = Bundler.definition.lockfile ? Pathname.new(Bundler.definition.lockfile) : nil
       original_gemfile = SharedHelpers.filesystem_access(gemfile, :read) {|path| File.binread(path) }
       original_lockfile = SharedHelpers.filesystem_access(lockfile, :read) {|path| File.binread(path) } if lockfile&.file?
 
