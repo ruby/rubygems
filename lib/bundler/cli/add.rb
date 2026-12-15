@@ -17,11 +17,41 @@ module Bundler
       Bundler::CLI::Common.configure_cooldown(options)
 
       validate_options!
+
+      gemfile = Bundler.default_gemfile
+      # The Gemfile's `lockfile` method can point to another file, or turn it off with `false`
+      lockfile = Bundler.definition.lockfile ? Pathname.new(Bundler.definition.lockfile) : nil
+      original_gemfile = SharedHelpers.filesystem_access(gemfile, :read) {|path| File.binread(path) }
+      original_lockfile = SharedHelpers.filesystem_access(lockfile, :read) {|path| File.binread(path) } if lockfile&.file?
+
       inject_dependencies
-      perform_bundle_install unless options["skip-install"]
+      return if options["skip-install"]
+
+      installed = false
+      begin
+        perform_bundle_install
+        installed = true
+      ensure
+        restore_files(gemfile, original_gemfile, lockfile, original_lockfile) unless installed
+      end
     end
 
     private
+
+    # When the gems could not be installed, put the Gemfile and lockfile back
+    # the way they were. Otherwise the failed `bundle add` leaves the new gems
+    # in both files, and later Bundler commands keep trying to install them.
+    def restore_files(gemfile, original_gemfile, lockfile, original_lockfile)
+      SharedHelpers.filesystem_access(gemfile) {|path| File.binwrite(path, original_gemfile) }
+
+      return unless lockfile
+
+      if original_lockfile
+        SharedHelpers.filesystem_access(lockfile) {|path| File.binwrite(path, original_lockfile) }
+      elsif lockfile.file?
+        SharedHelpers.filesystem_access(lockfile) {|path| File.delete(path) }
+      end
+    end
 
     def perform_bundle_install
       Installer.install(Bundler.root, Bundler.definition)

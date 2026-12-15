@@ -317,6 +317,66 @@ RSpec.describe "bundle add" do
     expect(err).to include("Could not fetch specs from file://does/not/exist/")
   end
 
+  describe "when the new gem cannot be downloaded" do
+    it "leaves the Gemfile and lockfile unchanged" do
+      bundle "install"
+      original_gemfile = bundled_app_gemfile.read
+      original_lockfile = bundled_app_lock.read
+
+      bundle "add 'foo'", artifice: "compact_index_no_gem", raise_on_error: false
+
+      expect(err).to include("Internal Server Error 500")
+      expect(bundled_app_gemfile.read).to eq(original_gemfile)
+      expect(bundled_app_lock.read).to eq(original_lockfile)
+
+      bundle "install"
+      expect(the_bundle).not_to include_gems "foo 2.0"
+    end
+
+    it "does not leave a lockfile behind when there was none" do
+      original_gemfile = bundled_app_gemfile.read
+
+      bundle "add 'foo'", artifice: "compact_index_no_gem", raise_on_error: false
+
+      expect(err).to include("Internal Server Error 500")
+      expect(bundled_app_gemfile.read).to eq(original_gemfile)
+      expect(bundled_app_lock).not_to exist
+    end
+
+    it "restores the lockfile named by the Gemfile" do
+      gemfile <<-G
+        lockfile "custom.lock"
+        source "https://gem.repo2"
+        gem "weakling", "~> 0.0.1"
+      G
+      bundle "install"
+      original_gemfile = bundled_app_gemfile.read
+      original_lockfile = bundled_app("custom.lock").read
+
+      bundle "add 'foo'", artifice: "compact_index_no_gem", raise_on_error: false
+
+      expect(err).to include("Internal Server Error 500")
+      expect(bundled_app_gemfile.read).to eq(original_gemfile)
+      expect(bundled_app("custom.lock").read).to eq(original_lockfile)
+      expect(bundled_app_lock).not_to exist
+    end
+
+    it "restores the Gemfile when the Gemfile turns the lockfile off" do
+      gemfile <<-G
+        lockfile false
+        source "https://gem.repo2"
+        gem "weakling", "~> 0.0.1"
+      G
+      original_gemfile = bundled_app_gemfile.read
+
+      bundle "add 'foo'", artifice: "compact_index_no_gem", raise_on_error: false
+
+      expect(err).to include("Internal Server Error 500")
+      expect(bundled_app_gemfile.read).to eq(original_gemfile)
+      expect(bundled_app_lock).not_to exist
+    end
+  end
+
   describe "with --optimistic" do
     it "ignores option" do
       bundle "add 'foo' --optimistic"
