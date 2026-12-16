@@ -87,6 +87,8 @@ class TestGemUninstaller < Gem::InstallerTestCase
   end
 
   def test_remove_executables_cleans_escape_sequences
+    pend "control characters are invalid in Windows file names" if Gem.win_platform?
+
     @user_spec.executables = ["executable\e[2J\e]52;c;payload\a"]
 
     uninstaller = Gem::Uninstaller.new nil
