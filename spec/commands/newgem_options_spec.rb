@@ -270,6 +270,7 @@ RSpec.describe "bundle gem" do
 
   shared_examples_for "CI config is absent" do
     it "does not create any CI files" do
+      expect(bundled_app("#{gem_name}/.buildkite/pipeline.yml")).to_not exist
       expect(bundled_app("#{gem_name}/.github/workflows/main.yml")).to_not exist
       expect(bundled_app("#{gem_name}/.gitlab-ci.yml")).to_not exist
       expect(bundled_app("#{gem_name}/.circleci/config.yml")).to_not exist
@@ -337,6 +338,7 @@ RSpec.describe "bundle gem" do
     end
 
     it "does not add any CI config files into ignore list" do
+      expect(ignore_paths).not_to include(".buildkite/")
       expect(ignore_paths).not_to include(".github/")
       expect(ignore_paths).not_to include(".gitlab-ci.yml")
       expect(ignore_paths).not_to include(".circleci/")
@@ -385,6 +387,20 @@ RSpec.describe "bundle gem" do
     end
   end
 
+  context "--ci set to buildkite" do
+    it "generates a Buildkite pipeline and excludes it from the gem" do
+      require "yaml"
+
+      bundle "gem #{gem_name} --ci=buildkite"
+
+      pipeline = YAML.load_file(bundled_app("#{gem_name}/.buildkite/pipeline.yml"))
+      step = pipeline.fetch("steps").first
+      expect(step.fetch("image")).to eq("ruby:#{RUBY_VERSION}")
+      expect(step.fetch("commands")).to include("bundle install", "bundle exec rake")
+      expect(ignore_paths).to include(".buildkite/")
+    end
+  end
+
   context "--ci set to an invalid value" do
     before do
       bundle "gem #{gem_name} --ci=foo", raise_on_error: false
@@ -428,6 +444,15 @@ RSpec.describe "bundle gem" do
       bundle "gem #{gem_name}"
 
       expect(bundled_app("#{gem_name}/.circleci/config.yml")).to exist
+    end
+  end
+
+  context "gem.ci setting set to buildkite" do
+    it "generates a Buildkite pipeline" do
+      bundle_config "gem.ci buildkite"
+      bundle "gem #{gem_name}"
+
+      expect(bundled_app("#{gem_name}/.buildkite/pipeline.yml")).to exist
     end
   end
 
