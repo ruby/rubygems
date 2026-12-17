@@ -179,7 +179,7 @@ module Bundler
       end
 
       def download(spec, options = {})
-        if (spec.default_gem? && !cached_built_in_gem(spec, local: options[:local])) || (installed?(spec) && !options[:force])
+        if reuse_installed_gem?(spec, options)
           return true
         end
 
@@ -206,7 +206,7 @@ module Bundler
       end
 
       def install(spec, options = {})
-        if (spec.default_gem? && !cached_built_in_gem(spec, local: options[:local])) || (installed?(spec) && !options[:force])
+        if reuse_installed_gem?(spec, options)
           print_using_message "Using #{version_message(spec, options[:previous_spec])}"
           return nil # no post-install message
         end
@@ -502,6 +502,15 @@ module Bundler
         download_gem(spec, cache_path, previous_spec)
 
         gem_path
+      end
+
+      def reuse_installed_gem?(spec, options)
+        if spec.default_gem?
+          return true if options[:local] && !options[:force]
+          return true unless cached_built_in_gem(spec, local: options[:local])
+        end
+
+        installed?(spec) && !options[:force]
       end
 
       def installed?(spec)
