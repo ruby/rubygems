@@ -35,6 +35,7 @@ module Bundler
       no_install
       no_install_plugin
       no_prune
+      normalize_platforms
       path.system
       plugins
       prefer_patch
