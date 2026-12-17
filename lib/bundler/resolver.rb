@@ -334,6 +334,9 @@ module Bundler
 
       locked_requirement = base_requirements[name]
       results = filter_matching_specs(results, locked_requirement) if locked_requirement
+      if package.top_level? && @base.overrides.empty?
+        results = filter_matching_specs(results, package.dependency.requirement)
+      end
 
       ruby_fallback = ruby_fallback_useful?
 
