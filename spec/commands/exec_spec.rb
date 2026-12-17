@@ -673,6 +673,62 @@ RSpec.describe "bundle exec" do
     expect(out).to include("2.192.0")
   end
 
+  it "performs an automatic bundle install of a default gem the install activates and the Gemfile locks to an older version" do
+    skip "requires Process.fork" unless Process.respond_to?(:fork)
+
+    build_repo4 do
+      build_gem "openssl", "0.0.1"
+      build_gem "foo", "1.0" do |s|
+        s.executables = "foo"
+        s.write "bin/foo", "#!/usr/bin/env ruby\nputs Gem.loaded_specs['openssl'].version"
+      end
+    end
+
+    # The install activates openssl, unless an artifice already did
+    gemfile <<-G
+      source "file://#{gem_repo4}"
+      gem "openssl", "0.0.1"
+      gem "foo"
+    G
+
+    bundle_config "auto_install 1"
+    bundle "exec foo", artifice: nil
+    expect(out).to include("Installing openssl 0.0.1")
+    expect(out.lines.last.chomp).to eq("0.0.1")
+  end
+
+  it "removes the temporary home directory used by an automatic bundle install" do
+    skip "requires Process.fork" unless Process.respond_to?(:fork)
+
+    tmpdir = tmp("auto_install_tmpdir")
+    FileUtils.mkdir_p(tmpdir)
+
+    gemfile <<-G
+      source "https://gem.repo1"
+      gem "myrack", "0.9.1"
+    G
+
+    bundle_config "auto_install 1"
+    bundle "exec myrackup", artifice: "compact_index", env: { "HOME" => tmp("missing_home").to_s, "TMPDIR" => tmpdir.to_s }
+    expect(out).to include("Installing myrack 0.9.1")
+    expect(err).to include("as your home directory temporarily")
+    expect(tmpdir.children.map {|path| path.basename.to_s }.grep(/\Abundler/)).to be_empty
+  end
+
+  it "doesn't create a temporary home for an automatic bundle install when BUNDLE_USER_HOME is set" do
+    skip "requires Process.fork" unless Process.respond_to?(:fork)
+
+    gemfile <<-G
+      source "https://gem.repo1"
+      gem "myrack", "0.9.1"
+    G
+
+    bundle_config "auto_install 1"
+    bundle "exec myrackup", artifice: "compact_index", env: { "HOME" => tmp("missing_home").to_s, "BUNDLE_USER_HOME" => tmp("user_home").to_s }
+    expect(out).to include("Installing myrack 0.9.1")
+    expect(err).not_to include("as your home directory temporarily")
+  end
+
   describe "with gems bundled via :path with invalid gemspecs" do
     it "outputs the gemspec validation errors" do
       skip "https://github.com/ruby/rubygems/issues/3351" if mswin?
