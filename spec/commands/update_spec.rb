@@ -554,6 +554,63 @@ RSpec.describe "bundle update" do
       expect(lockfile).to eq(original_lockfile.sub("sentry-sidekiq (5.22.0)", "sentry-sidekiq (5.22.4)"))
     end
 
+    it "does not downgrade another direct dependency when explicitly updating a gem" do
+      build_repo4 do
+        build_gem "connection_pool", "2.5.5"
+        build_gem "connection_pool", "2.5.6"
+        build_gem "connection_pool", "3.0.3"
+
+        build_gem "sidekiq", "6.5.7" do |s|
+          s.add_dependency "connection_pool", ">= 2.2.5"
+        end
+
+        build_gem "sidekiq", "6.5.12" do |s|
+          s.add_dependency "connection_pool", ">= 2.2.5", "< 3"
+        end
+
+        build_gem "sidekiq", "7.0.0" do |s|
+          s.add_dependency "connection_pool", ">= 2.2.5"
+        end
+      end
+
+      gemfile <<~G
+        source "https://gem.repo4"
+
+        gem "connection_pool"
+        gem "sidekiq", "~> 6.4"
+      G
+
+      original_lockfile = <<~L
+        GEM
+          remote: https://gem.repo4/
+          specs:
+            connection_pool (2.5.5)
+            sidekiq (6.5.12)
+              connection_pool (>= 2.2.5, < 3)
+
+        PLATFORMS
+          #{lockfile_platforms}
+
+        DEPENDENCIES
+          connection_pool
+          sidekiq (~> 6.4)
+
+        BUNDLED WITH
+          #{Bundler::VERSION}
+      L
+
+      lockfile original_lockfile
+
+      bundle "lock --update connection_pool --conservative"
+
+      expected_lockfile = original_lockfile.sub("connection_pool (2.5.5)", "connection_pool (2.5.6)")
+      expect(lockfile).to eq(expected_lockfile)
+
+      bundle "lock --update connection_pool"
+
+      expect(lockfile).to eq(expected_lockfile)
+    end
+
     it "does not downgrade indirect dependencies unnecessarily" do
       build_repo4 do
         build_gem "a" do |s|
