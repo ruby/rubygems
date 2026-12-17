@@ -2,7 +2,7 @@
 
 source "https://rubygems.org"
 
-gem "fileutils", "1.8.1"
+gem "fileutils", "1.8.2"
 gem "net-http", "0.11.1"
 gem "net-protocol", "0.4.0"
 gem "optparse", "0.8.1"
