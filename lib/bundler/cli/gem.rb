@@ -161,6 +161,9 @@ module Bundler
       when "circle"
         templates.merge!("circleci/config.yml.tt" => ".circleci/config.yml")
         config[:ignore_paths] << ".circleci/"
+      when "buildkite"
+        templates.merge!("buildkite/pipeline.yml.tt" => ".buildkite/pipeline.yml")
+        config[:ignore_paths] << ".buildkite/"
       end
 
       if ask_and_set(:mit, "Do you want to license your code permissively under the MIT license?",
@@ -357,13 +360,14 @@ module Bundler
       if ci_template.to_s.empty?
         Bundler.ui.info "\nDo you want to set up continuous integration for your gem? " \
           "Supported services:\n" \
+          "* Buildkite:      https://buildkite.com/\n" \
           "* CircleCI:       https://circleci.com/\n" \
           "* GitHub Actions: https://github.com/features/actions\n" \
           "* GitLab CI:      https://docs.gitlab.com/ee/ci/\n"
         Bundler.ui.info hint_text("ci")
 
-        result = Bundler.ui.ask "Enter a CI service. github/gitlab/circle/(none):"
-        if /github|gitlab|circle/.match?(result)
+        result = Bundler.ui.ask "Enter a CI service. github/gitlab/circle/buildkite/(none):"
+        if /github|gitlab|circle|buildkite/.match?(result)
           ci_template = result
         else
           ci_template = false

@@ -218,6 +218,7 @@ lib/bundler/templates/newgem/README.md.tt
 lib/bundler/templates/newgem/Rakefile.tt
 lib/bundler/templates/newgem/bin/console.tt
 lib/bundler/templates/newgem/bin/setup.tt
+lib/bundler/templates/newgem/buildkite/pipeline.yml.tt
 lib/bundler/templates/newgem/circleci/config.yml.tt
 lib/bundler/templates/newgem/exe/newgem.tt
 lib/bundler/templates/newgem/ext/newgem/Cargo.toml.tt

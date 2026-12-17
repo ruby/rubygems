@@ -1,0 +1,16 @@
+steps:
+  - label: ":ruby: Ruby <%= RUBY_VERSION %>"
+    image: "ruby:<%= RUBY_VERSION %>"
+    commands:
+<%- if config[:ext] == 'rust' -%>
+      - apt-get update && apt-get install -y clang
+      - gem update --system '<%= ::Gem.rubygems_version %>'
+      - export RB_SYS_FORCE_INSTALL_RUST_TOOLCHAIN=true
+<%- end -%>
+<%- if config[:ext] == 'go' -%>
+      - wget https://go.dev/dl/go1.23.0.linux-$(dpkg --print-architecture).tar.gz -O /tmp/go.tar.gz
+      - tar -C /usr/local -xzf /tmp/go.tar.gz
+      - export PATH=/usr/local/go/bin:$$PATH
+<%- end -%>
+      - bundle install
+      - bundle exec rake
