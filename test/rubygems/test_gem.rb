@@ -1666,6 +1666,27 @@ class TestGem < Gem::TestCase
     assert_equal %w[abi], PLUGINS_LOADED
   end
 
+  def test_load_plugins_skips_stubs_of_excepted_gems
+    plugins_dir = Gem.plugindir
+    current_abi_plugins_dir = File.join plugins_dir, Gem.ruby_abi
+
+    write_file File.join(plugins_dir, "mygem_plugin.rb") do |fp|
+      fp.puts "class TestGem; PLUGINS_LOADED << 'mygem root'; end"
+    end
+
+    write_file File.join(current_abi_plugins_dir, "abigem_plugin.rb") do |fp|
+      fp.puts "class TestGem; PLUGINS_LOADED << 'abigem abi'; end"
+    end
+
+    write_file File.join(plugins_dir, "other_plugin.rb") do |fp|
+      fp.puts "class TestGem; PLUGINS_LOADED << 'other root'; end"
+    end
+
+    Gem.load_plugins(except: %w[mygem abigem])
+
+    assert_equal ["other root"], PLUGINS_LOADED
+  end
+
   def test_load_user_installed_plugins
     @orig_gem_home = ENV["GEM_HOME"]
     ENV["GEM_HOME"] = @gemhome
