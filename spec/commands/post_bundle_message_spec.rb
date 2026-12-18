@@ -122,6 +122,27 @@ RSpec.describe "post bundle message" do
     end
   end
 
+  describe "when installing a standalone bundle" do
+    let(:standalone_path_hint) { "To use this bundle with other Bundler commands, run `bundle config set --local path bundle`" }
+
+    it "explains how to point other commands at the bundle" do
+      bundle "install --standalone"
+      expect(out).to include("Bundled gems are installed into `./bundle`")
+      expect(out).to include(standalone_path_hint)
+
+      bundle "config set --local path bundle"
+      bundle :list
+      expect(out).to include("myrack (1.0.0)")
+    end
+
+    it "does not repeat the hint when `path` is already configured" do
+      bundle_config "path vendor"
+      bundle "install --standalone"
+      expect(out).to include("Bundled gems are installed into `./vendor`")
+      expect(out).not_to include(standalone_path_hint)
+    end
+  end
+
   describe "with misspelled or non-existent gem name" do
     before do
       bundle_config "force_ruby_platform true"
