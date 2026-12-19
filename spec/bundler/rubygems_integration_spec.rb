@@ -77,6 +77,21 @@ RSpec.describe Bundler::RubygemsIntegration do
       end
     end
 
+    context "when the gem name would escape the cache directory" do
+      let(:uri) { Gem::URI.parse("https://foo.bar") }
+
+      ["../Foo", "./Foo", "dir/Foo"].each do |name|
+        it "refuses to download #{name.inspect}" do
+          spec = Gem::Specification.new("Foo", Gem::Version.new("2.5.2"))
+          spec.instance_variable_set(:@name, name)
+          expect(fetcher).not_to receive(:cache_update_path)
+
+          expect { Bundler.rubygems.download_gem(spec, uri, cache_dir, fetcher) }.
+            to raise_error(Bundler::SecurityError, /malformed gem file name/)
+        end
+      end
+    end
+
     context "when uri contains userinfo part" do
       let(:uri) { Gem::URI.parse("https://#{userinfo}@foo.bar") }
 
