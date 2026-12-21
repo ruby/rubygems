@@ -12,7 +12,7 @@ module Bundler
 
       if installed?(restart_version)
         restart_with(restart_version)
-      elsif (spec = find_latest_matching_spec_from_collection(local_specs, Gem::Requirement.new(restart_version), true))
+      elsif (spec = cached_spec(restart_version))
         announce_install(restart_version)
         install_and_restart_with(restart_version, spec)
       end
@@ -23,7 +23,7 @@ module Bundler
       return unless restart_version
 
       announce_install(restart_version)
-      install_and_restart_with(restart_version)
+      install_and_restart_with(restart_version, cached_spec(restart_version))
     end
 
     def update_bundler_and_restart_with_it_if_needed(target, pre: false)
@@ -131,14 +131,22 @@ module Bundler
       update_candidate
     end
 
-    # Includes the gems in vendor/cache, which `bundle cache` stores the locked
-    # bundler in, so that an offline machine can switch to it.
     def local_specs
-      @local_specs ||= begin
-        source = Bundler::Source::Rubygems.new("allow_local" => true)
-        source.cached!
-        source.specs.select {|spec| spec.name == "bundler" }
-      end
+      @local_specs ||= Bundler::Source::Rubygems.new("allow_local" => true).specs.select {|spec| spec.name == "bundler" }
+    end
+
+    # `bundle cache` stores the locked bundler in vendor/cache, so that an
+    # offline machine can switch to it. Read only that file, not every gem
+    # there.
+    def cached_spec(version)
+      path = Bundler.app_cache.join("bundler-#{version}.gem")
+      return unless path.file?
+
+      source = Bundler::Source::Rubygems.new("allow_local" => true)
+      source.cached!
+      spec = Bundler.rubygems.spec_from_gem(path.to_s)
+      spec.source = source
+      spec
     end
 
     def remote_specs
