@@ -173,7 +173,7 @@ RSpec.describe "Self management" do
       expect(bundled_app("vendor/cache/bundler-#{previous_minor}.gem")).to exist
     end
 
-    it "fetches the locked version with bundle cache when it is a default gem without a .gem file" do
+    it "fetches the locked version with bundle cache when it is a default gem without a .gem file", :ruby_repo do
       pristine_system_gems "bundler-#{current_version}", default: true
       lockfile_bundled_with(current_version)
 
