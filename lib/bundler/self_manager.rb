@@ -6,13 +6,13 @@ module Bundler
   # by an application.
   #
   class SelfManager
-    def restart_with_locked_bundler_if_needed
+    def restart_with_locked_bundler_if_needed(from_cache: false)
       restart_version = find_restart_version
       return unless restart_version
 
       if installed?(restart_version)
         restart_with(restart_version)
-      elsif (spec = cached_spec(restart_version))
+      elsif from_cache && (spec = cached_spec(restart_version))
         announce_install(restart_version)
         install_and_restart_with(restart_version, spec)
       end
