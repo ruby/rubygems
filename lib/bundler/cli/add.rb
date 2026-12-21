@@ -17,8 +17,26 @@ module Bundler
       Bundler::CLI::Common.configure_cooldown(options)
 
       validate_options!
+      gemfile = Bundler.default_gemfile
+      lockfile = Bundler.default_lockfile
+      original_gemfile = gemfile.read
+      original_lockfile = lockfile.read if lockfile.file?
+
       inject_dependencies
-      perform_bundle_install unless options["skip-install"]
+      return if options["skip-install"]
+
+      begin
+        perform_bundle_install
+        installed = true
+      rescue Gem::Package::FormatError => e
+        # Report a corrupt .gem as a normal Bundler error instead of the crash report.
+        raise InstallError, "The gem could not be installed because it is corrupt: #{e.message}"
+      ensure
+        unless installed
+          gemfile.write(original_gemfile)
+          original_lockfile ? lockfile.write(original_lockfile) : FileUtils.rm_f(lockfile)
+        end
+      end
     end
 
     private
