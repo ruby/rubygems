@@ -388,6 +388,112 @@ RSpec.describe "bundle install across platforms" do
     end
   end
 
+  it "removes ruby variants that a java-only lockfile already locks" do
+    build_repo4 do
+      build_gem "ffi", "1.17.4"
+      build_gem("ffi", "1.17.4") {|s| s.platform = "java" }
+      build_gem "mini_portile2", "2.8.9"
+      build_gem "racc", "1.8.1"
+      build_gem("racc", "1.8.1") {|s| s.platform = "java" }
+      build_gem "rack", "3.2.4"
+      build_gem "nokogiri", "1.19.7" do |s|
+        s.add_dependency "mini_portile2", "~> 2.8.2"
+        s.add_dependency "racc", "~> 1.4"
+      end
+      build_gem "nokogiri", "1.19.7" do |s|
+        s.platform = "java"
+        s.add_dependency "racc", "~> 1.4"
+      end
+    end
+
+    gemfile <<~G
+      source "https://gem.repo4"
+
+      gem "nokogiri"
+      gem "ffi"
+      gem "rack"
+    G
+
+    original_checksums = checksums_section do |c|
+      c.checksum gem_repo4, "ffi", "1.17.4"
+      c.checksum gem_repo4, "ffi", "1.17.4", "java"
+      c.checksum gem_repo4, "mini_portile2", "2.8.9"
+      c.checksum gem_repo4, "nokogiri", "1.19.7"
+      c.checksum gem_repo4, "nokogiri", "1.19.7", "java"
+      c.checksum gem_repo4, "rack", "3.2.4"
+      c.checksum gem_repo4, "racc", "1.8.1"
+      c.checksum gem_repo4, "racc", "1.8.1", "java"
+    end
+
+    lockfile <<~L
+      GEM
+        remote: https://gem.repo4/
+        specs:
+          ffi (1.17.4)
+          ffi (1.17.4-java)
+          mini_portile2 (2.8.9)
+          nokogiri (1.19.7)
+            mini_portile2 (~> 2.8.2)
+            racc (~> 1.4)
+          nokogiri (1.19.7-java)
+            racc (~> 1.4)
+          racc (1.8.1)
+          racc (1.8.1-java)
+          rack (3.2.4)
+
+      PLATFORMS
+        universal-java
+
+      DEPENDENCIES
+        ffi
+        nokogiri
+        rack
+      #{original_checksums}
+      BUNDLED WITH
+        #{Bundler::VERSION}
+    L
+
+    checksums = checksums_section do |c|
+      c.checksum gem_repo4, "ffi", "1.17.4", "java"
+      c.checksum gem_repo4, "nokogiri", "1.19.7", "java"
+      c.checksum gem_repo4, "rack", "3.2.4"
+      c.checksum gem_repo4, "racc", "1.8.1", "java"
+    end
+
+    expected_lockfile = <<~L
+      GEM
+        remote: https://gem.repo4/
+        specs:
+          ffi (1.17.4-java)
+          nokogiri (1.19.7-java)
+            racc (~> 1.4)
+          racc (1.8.1-java)
+          rack (3.2.4)
+
+      PLATFORMS
+        universal-java
+
+      DEPENDENCIES
+        ffi
+        nokogiri
+        rack
+      #{checksums}
+      BUNDLED WITH
+        #{Bundler::VERSION}
+    L
+
+    original_lockfile = lockfile
+
+    simulate_platform "universal-java" do
+      bundle :install
+      expect(lockfile).to eq expected_lockfile
+
+      lockfile original_lockfile
+      bundle "lock --update"
+      expect(lockfile).to eq expected_lockfile
+    end
+  end
+
   it "keeps the ruby variant of a JRuby-only dependency that a native platform needs transitively" do
     build_repo4 do
       build_gem "mini_portile2", "2.8.9"

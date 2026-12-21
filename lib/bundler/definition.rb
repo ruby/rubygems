@@ -386,7 +386,7 @@ module Bundler
           SpecSet.new(filter_specs(@locked_specs, @dependencies - deleted_deps))
         else
           Bundler.ui.debug "Found no changes, using resolution from the lockfile"
-          if @removed_platforms.any? || @locked_gems.may_include_redundant_platform_specific_gems?
+          if @removed_platforms.any? || @locked_gems.may_include_redundant_platform_specific_gems? || redundant_ruby_variants_locked?
             SpecSet.new(filter_specs(@locked_specs, @dependencies))
           else
             @locked_specs
@@ -648,6 +648,17 @@ module Bundler
     end
 
     private
+
+    # Bundler 4.1.0 to 4.1.2 locked ruby variants next to the java ones even
+    # when only java platforms are locked. See Resolver#ruby_fallback_useful?
+    def redundant_ruby_variants_locked?
+      return false unless platforms.all? {|platform| Gem::Platform.generic(platform) == Gem::Platform::JAVA }
+
+      @locked_specs.any? do |spec|
+        spec.platform == Gem::Platform::RUBY &&
+          @locked_specs[spec.name].any? {|other| other.version == spec.version && other.platform != Gem::Platform::RUBY }
+      end
+    end
 
     def lockfile_changes_summary(update_refused_reason)
       added =   []
