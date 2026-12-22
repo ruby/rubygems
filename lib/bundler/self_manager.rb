@@ -177,6 +177,8 @@ module Bundler
 
       source = Bundler::Source::Rubygems.new("allow_local" => true)
       source.cached!
+      # The source looks for the file again, and could find another one.
+      source.checksum_store.register(spec, Checksum.from_gem_package(Gem::Package.new(path)))
       spec.source = source
       spec
     end

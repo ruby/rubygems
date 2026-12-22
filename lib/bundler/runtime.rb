@@ -322,7 +322,7 @@ module Bundler
       elsif SharedHelpers.glob_files_in_dir("bundler-[0-9]*.gem", cache_path.to_s).any?
         Bundler.ui.warn "bundler-#{version} isn't cached because it has no .gem file here. Run `bundle cache` to download it."
       end
-    rescue BundlerError, Gem::Package::Error, SystemCallError => e
+    rescue BundlerError, Gem::Exception, SystemCallError => e
       Bundler.ui.warn "bundler-#{version} can't be cached: #{e.message}"
     end
 
@@ -330,7 +330,7 @@ module Bundler
     # a complete and verified one gets its final name.
     def store_bundler(cache_path, version, content)
       temporary_path = File.join(cache_path, "bundler-#{version}.gem.#{Process.pid}.tmp")
-      Gem.write_binary(temporary_path, content)
+      File.open(temporary_path, File::WRONLY | File::CREAT | File::EXCL | File::BINARY) {|f| f.write(content) }
       spec = Bundler.self_manager.verified_spec(temporary_path, version)
       File.rename(temporary_path, File.join(cache_path, spec.file_name))
     ensure

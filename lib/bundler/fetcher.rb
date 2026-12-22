@@ -175,7 +175,7 @@ module Bundler
       return Gem.read_binary(Gem::Util.correct_for_windows_path(uri.path)) if uri.scheme == "file"
 
       Bundler::Retry.new("fetcher", FAIL_ERRORS).attempts do
-        downloader.fetch(uri).body
+        downloader.fetch(uri).body.to_s
       end
     end
 
