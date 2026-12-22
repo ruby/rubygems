@@ -661,7 +661,11 @@ module Bundler
       return specs if redundant.empty?
 
       remaining = SpecSet.new(specs.to_a - redundant)
-      needed_names = remaining.for(dependencies, platforms | [Gem::Platform::RUBY]).map(&:name)
+      needed_names = dependencies.map(&:name)
+      # Walk every remaining variant, not only the ones for a platform.
+      needed_names.each do |name|
+        needed_names.concat(remaining[name].flat_map {|s| Override.rewrite_dependencies(@overrides, name, s.runtime_dependencies) }.map(&:name) - needed_names)
+      end
       SpecSet.new(remaining.select {|spec| needed_names.include?(spec.name) })
     end
 
@@ -675,12 +679,18 @@ module Bundler
         next if specs[spec.name].none? {|other| other.version == spec.version && other.platform == Gem::Platform::JAVA }
 
         available = spec.source.specs.search([spec.name, spec.version])
-        ruby, java = [Gem::Platform::RUBY, Gem::Platform::JAVA].map {|platform| available.find {|s| s.platform == platform } }
+        ruby, java = [Gem::Platform::RUBY, Gem::Platform::JAVA].map do |platform|
+          variant = available.find {|s| s.platform == platform }
+          # Matching loads the requirements that some indexes omit.
+          variant && [variant.matches_current_ruby?, variant.matches_current_rubygems?] &&
+            [variant.required_ruby_version, variant.required_rubygems_version]
+        end
 
-        ruby && java &&
-          ruby.required_ruby_version == java.required_ruby_version &&
-          ruby.required_rubygems_version == java.required_rubygems_version
+        ruby && ruby == java
       end
+    rescue BundlerError => e
+      Bundler.ui.debug "Keeping the locked ruby variants because the java ones can't be checked (#{e})"
+      []
     end
 
     def lockfile_changes_summary(update_refused_reason)
@@ -960,7 +970,7 @@ module Bundler
       local_platform_needed_for_resolvability = @most_specific_non_local_locked_platform && !@platforms.include?(Bundler.local_platform)
       @platforms << Bundler.local_platform if local_platform_needed_for_resolvability
 
-      result = without_redundant_ruby_variants(SpecSet.new(resolver.start))
+      result = SpecSet.new(resolver.start)
 
       @cooldown_skipped = resolver.cooldown_skipped
 
@@ -988,7 +998,7 @@ module Bundler
         result.add_originally_invalid_platforms!(platforms, @originally_invalid_platforms)
       end
 
-      specs = SpecSet.new(result.for(dependencies, @platforms | [Gem::Platform::RUBY]))
+      specs = without_redundant_ruby_variants(SpecSet.new(result.for(dependencies, @platforms | [Gem::Platform::RUBY])))
       specs.assign_content_addresses!(@ruby_abis, local: sources.local_mode?)
 
       if sources.local_mode?

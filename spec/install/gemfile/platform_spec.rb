@@ -559,6 +559,125 @@ RSpec.describe "bundle install across platforms" do
       end
     end
 
+    it "keeps it when the java one needs another RubyGems" do
+      build_repo4 do
+        build_gem "rack", "3.2.4"
+        build_gem "foo", "1.0"
+        build_gem "foo", "1.0" do |s|
+          s.platform = "java"
+          s.required_rubygems_version = "> #{Gem::VERSION}"
+        end
+      end
+
+      lockfile original = java_only_lockfile
+
+      ["compact_index", "endpoint"].each do |artifice|
+        simulate_platform "universal-java" do
+          bundle "lock", artifice: artifice
+          expect(lockfile).to eq original
+        end
+      end
+    end
+
+    it "keeps it when the Gemfile forces the ruby platform" do
+      build_repo4 do
+        build_gem "rack", "3.2.4"
+        build_gem "foo", "1.0"
+        build_gem("foo", "1.0") {|s| s.platform = "java" }
+      end
+
+      gemfile <<~G
+        source "https://gem.repo4"
+
+        gem "foo", force_ruby_platform: true
+        gem "rack"
+      G
+
+      lockfile java_only_lockfile
+
+      simulate_platform "universal-java" do
+        bundle "install"
+        expect(lockfile).to include("    foo (1.0)\n")
+        expect(the_bundle).to include_gems "foo 1.0 ruby"
+      end
+    end
+
+    it "keeps it along with its dependencies when only the variant of its parent is dropped" do
+      build_repo4 do
+        build_gem "helper", "1.0"
+        build_gem("foo", "1.0") {|s| s.add_dependency "helper" }
+        build_gem "foo", "1.0" do |s|
+          s.platform = "java"
+          s.required_ruby_version = "> #{Gem.ruby_version}"
+        end
+        build_gem("parent", "1.0") {|s| s.add_dependency "foo" }
+        build_gem "parent", "1.0" do |s|
+          s.platform = "java"
+          s.add_dependency "foo"
+        end
+      end
+
+      gemfile <<~G
+        source "https://gem.repo4"
+
+        gem "parent"
+      G
+
+      lockfile <<~L
+        GEM
+          remote: https://gem.repo4/
+          specs:
+            foo (1.0)
+              helper
+            foo (1.0-java)
+            helper (1.0)
+            parent (1.0)
+              foo
+            parent (1.0-java)
+              foo
+
+        PLATFORMS
+          universal-java
+
+        DEPENDENCIES
+          parent
+
+        BUNDLED WITH
+          #{Bundler::VERSION}
+      L
+
+      simulate_platform "universal-java" do
+        bundle "lock"
+        expect(lockfile).to include(<<~L.gsub(/^/, "  "))
+          specs:
+            foo (1.0)
+              helper
+            foo (1.0-java)
+            helper (1.0)
+            parent (1.0-java)
+              foo
+        L
+
+        bundle "install"
+        expect(the_bundle).to include_gems "foo 1.0 ruby", "helper 1.0"
+      end
+    end
+
+    it "keeps it when the source can't be reached" do
+      build_repo4 do
+        build_gem "rack", "3.2.4"
+        build_gem "foo", "1.0"
+        build_gem("foo", "1.0") {|s| s.platform = "java" }
+      end
+
+      lockfile original = java_only_lockfile
+
+      simulate_platform "universal-java" do
+        bundle "lock --print", artifice: "fail"
+        expect(out).to eq original.chomp
+      end
+    end
+
     it "keeps it when the java one is no longer available" do
       build_repo4 do
         build_gem "rack", "3.2.4"
