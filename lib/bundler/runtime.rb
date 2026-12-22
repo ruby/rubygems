@@ -330,7 +330,7 @@ module Bundler
     # a complete and verified one gets its final name.
     def store_bundler(cache_path, version, content)
       temporary_path = File.join(cache_path, "bundler-#{version}.gem.#{Process.pid}.tmp")
-      File.open(temporary_path, File::WRONLY | File::CREAT | File::EXCL | File::BINARY) {|f| f.write(content) }
+      File.open(temporary_path, "wbx") {|f| f.write(content) }
       spec = Bundler.self_manager.verified_spec(temporary_path, version)
       File.rename(temporary_path, File.join(cache_path, spec.file_name))
     ensure
