@@ -709,6 +709,34 @@ RSpec.describe "compact index api" do
     expect(the_bundle).to include_gems "myrack 1.0.0"
   end
 
+  it "performs full update when the server answers not-modified for a cached info file with the wrong checksum" do
+    gemfile <<-G
+      source "#{source_uri}"
+      gem 'myrack', '0.9.1'
+    G
+
+    # Initial install creates the cached info file and etag file
+    bundle :install, artifice: "compact_index"
+
+    gemfile <<-G
+      source "#{source_uri}"
+      gem 'myrack', '1.0.0'
+    G
+
+    info = compact_index_cache_path.join(
+      "localgemserver.test.80.dd34752a738ee965a2a4298dc16db6c5", "info", "myrack"
+    )
+    expected_content = info.binread
+    # Modify the cached file but keep its etag, so that the server
+    # answers 304 to the conditional request.
+    info.binwrite "---\n0.9.1 |checksum:#{"0" * 64}\n"
+
+    bundle :install, artifice: "compact_index"
+
+    expect(info.binread).to eq(expected_content)
+    expect(the_bundle).to include_gems "myrack 1.0.0"
+  end
+
   it "performs full update when range is ignored" do
     gemfile <<-G
       source "#{source_uri}"

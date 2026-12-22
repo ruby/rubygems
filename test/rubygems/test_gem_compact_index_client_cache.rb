@@ -29,6 +29,23 @@ class TestGemCompactIndexClientCache < Gem::TestCase
     end
   end
 
+  # Answers 304 Not Modified to conditional requests, like a server whose ETag
+  # still matches the one stored next to the cached file.
+  class FakeETagFetcher
+    attr_reader :requests
+
+    def initialize(body, not_modified: Gem::Net::HTTPNotModified.new("1.1", "304", "Not Modified"))
+      @body = body
+      @not_modified = not_modified
+      @requests = []
+    end
+
+    def call(path, headers)
+      @requests << [path, headers]
+      headers["If-None-Match"] ? @not_modified : FakeResponse.new(@body)
+    end
+  end
+
   def setup
     super
 
@@ -93,6 +110,59 @@ class TestGemCompactIndexClientCache < Gem::TestCase
     assert_equal "a 1.0.0\na 1.1.0\n", content
     assert_equal ["info/a"], fetcher.requests
     assert_equal "a 1.0.0\na 1.1.0\n", @dir.join("info", "a").read
+  end
+
+  def test_info_fetches_full_file_when_not_modified_but_checksum_still_differs
+    fetcher = FakeETagFetcher.new("a 1.0.0\na 1.1.0\n")
+    cache = Gem::CompactIndexClient::Cache.new(@dir, fetcher)
+    write_info "a", "a 1.0.0\n", etag: "abc123"
+
+    content = cache.info("a", Digest::MD5.hexdigest("a 1.0.0\na 1.1.0\n"))
+
+    assert_equal "a 1.0.0\na 1.1.0\n", content
+    assert_equal "a 1.0.0\na 1.1.0\n", @dir.join("info", "a").read
+    assert_equal [
+      ["info/a", { "Range" => "bytes=7-", "If-None-Match" => '"abc123"' }],
+      ["info/a", {}],
+    ], fetcher.requests
+  end
+
+  def test_info_fetches_full_file_when_not_modified_but_cached_file_is_empty
+    fetcher = FakeETagFetcher.new("a 1.0.0\n")
+    cache = Gem::CompactIndexClient::Cache.new(@dir, fetcher)
+    write_info "a", "", etag: "abc123"
+
+    assert_equal "a 1.0.0\n", cache.info("a", Digest::MD5.hexdigest("a 1.0.0\n"))
+    assert_equal [["info/a", { "If-None-Match" => '"abc123"' }], ["info/a", {}]], fetcher.requests
+  end
+
+  def test_info_fetches_full_file_only_once_when_checksum_never_matches
+    fetcher = FakeETagFetcher.new("a 1.0.0\n")
+    cache = Gem::CompactIndexClient::Cache.new(@dir, fetcher)
+    write_info "a", "a 1.0.0\n", etag: "abc123"
+
+    assert_equal "a 1.0.0\n", cache.info("a", "no-match")
+    assert_equal 2, fetcher.requests.size
+  end
+
+  def test_info_keeps_cached_file_when_network_is_down
+    # Bundler's fetcher returns this when a conditional request can't reach the server
+    offline = Gem::Net::HTTPNotModified.new(nil, nil, nil)
+    fetcher = FakeETagFetcher.new("unreachable", not_modified: offline)
+    cache = Gem::CompactIndexClient::Cache.new(@dir, fetcher)
+    write_info "a", "a 1.0.0\n", etag: "abc123"
+
+    assert_equal "a 1.0.0\n", cache.info("a", "no-match")
+    assert_equal 1, fetcher.requests.size
+  end
+
+  def test_fetch_info_trusts_not_modified_without_checksum
+    fetcher = FakeETagFetcher.new("a 1.1.0\n")
+    cache = Gem::CompactIndexClient::Cache.new(@dir, fetcher)
+    write_info "a", "a 1.0.0\n", etag: "abc123"
+
+    assert_equal "a 1.0.0\n", cache.fetch_info("a")
+    assert_equal 1, fetcher.requests.size
   end
 
   def test_info_without_checksum_reads_cached_file
@@ -164,6 +234,11 @@ class TestGemCompactIndexClientCache < Gem::TestCase
   end
 
   private
+
+  def write_info(name, content, etag:)
+    @dir.join("info", name).binwrite content
+    @dir.join("info-etags", "#{name}-#{Digest::MD5.hexdigest(name)}").binwrite etag
+  end
 
   def assert_rejects_malformed_name(name)
     fetcher = FakeFetcher.new("1.0.0\n")
