@@ -16,6 +16,7 @@ release_date_format: "%Y-%m-%d"
 # accounts, whose login ends in `[bot]`, are dropped without being listed.
 excluded_credit_logins:
   - claude
+  - codex
   - Copilot
 
 # The accounts of one person: the account they are credited as, followed by
