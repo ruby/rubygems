@@ -298,7 +298,7 @@ class Release
   end
 
   def create_if_not_exist_and_switch_to(branch, from:)
-    system("git", "checkout", branch, exception: true, err: IO::NULL)
+    system("git", "checkout", "--ignore-other-worktrees", branch, exception: true, err: IO::NULL)
   rescue StandardError
     system("git", "checkout", "-b", branch, from, exception: true)
   end
