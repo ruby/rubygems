@@ -691,6 +691,7 @@ module Bundler
         ruby && ruby == java
       end
     rescue BundlerError => e
+      raise if e.is_a?(SecurityError)
       Bundler.ui.debug "Keeping the locked ruby variants because the java ones can't be checked (#{e})"
       []
     end
