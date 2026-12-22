@@ -308,6 +308,39 @@ RSpec.describe "Self management" do
       end
     end
 
+    it "does not skip the lockfile checksum when the version in vendor/cache is spelled differently" do
+      build_repo4 do
+        build_bundler "#{previous_minor}.0"
+        build_bundler current_version
+        build_gem "myrack", "1.0.0"
+      end
+
+      lockfile <<~L
+        GEM
+          remote: https://gem.repo4/
+          specs:
+            myrack (1.0.0)
+
+        PLATFORMS
+          ruby
+
+        DEPENDENCIES
+          myrack
+
+        CHECKSUMS
+          bundler (#{previous_minor}) sha256=#{"0" * 64}
+
+        BUNDLED WITH
+          #{previous_minor}
+      L
+      FileUtils.mkdir_p bundled_app("vendor/cache")
+      FileUtils.cp [gem_repo4("gems/bundler-#{previous_minor}.0.gem"), gem_repo4("gems/myrack-1.0.0.gem")], bundled_app("vendor/cache")
+
+      bundle "install --local", raise_on_error: false
+      expect(exitstatus).to eq(37)
+      expect(err).to include("Bundler found mismatched checksums.")
+    end
+
     it "warns and goes on with bundle cache when the downloaded file isn't a gem" do
       File.write(gem_repo4("gems/bundler-#{current_version}.gem"), "<html></html>")
       FileUtils.rm_f system_gem_path("cache/bundler-#{current_version}.gem")

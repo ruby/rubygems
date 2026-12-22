@@ -55,12 +55,18 @@ module Bundler
 
     # Reads the spec of a bundler .gem file, checking the file against the
     # lockfile like any other gem.
-    def verified_spec(path)
+    def verified_spec(path, version)
       spec = Bundler.rubygems.spec_from_gem(path)
+      unless spec.name == "bundler" && spec.version == version && spec.platform == Gem::Platform::RUBY
+        raise InstallError, "#{path} contains #{spec.full_name} instead of bundler-#{version}"
+      end
       return spec unless Bundler.default_lockfile.file?
 
       locked = LockfileParser.new(Bundler.read_file(Bundler.default_lockfile))
-      locked.metadata_source.checksum_store.register(spec, Checksum.from_gem_package(Gem::Package.new(path)))
+      # 4.1.0 and 4.1.0.0 are equal, so look the checksum up as the lockfile spells it.
+      version = locked.bundler_version if locked.bundler_version == version
+      name_tuple = Gem::NameTuple.new("bundler", version, Gem::Platform::RUBY)
+      locked.metadata_source.checksum_store.register(name_tuple, Checksum.from_gem_package(Gem::Package.new(path)))
       spec
     end
 
@@ -166,8 +172,8 @@ module Bundler
     def cached_spec(version)
       return unless path = cached_gem_path(version)
 
-      spec = verified_spec(path)
-      return unless spec.name == "bundler" && spec.version == version && spec.matches_current_metadata?
+      spec = verified_spec(path, version)
+      return unless spec.matches_current_metadata?
 
       source = Bundler::Source::Rubygems.new("allow_local" => true)
       source.cached!

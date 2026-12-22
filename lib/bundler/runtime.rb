@@ -315,10 +315,10 @@ module Bundler
 
       if gem_path
         Bundler.ui.info "  * #{File.basename(gem_path)}"
-        store_bundler(cache_path, File.basename(gem_path), Gem.read_binary(gem_path))
+        store_bundler(cache_path, version, Gem.read_binary(gem_path))
       elsif fetch
         Bundler.ui.confirm "Fetching bundler #{version}"
-        store_bundler(cache_path, "bundler-#{version}.gem", Bundler.self_manager.fetch_gem(version))
+        store_bundler(cache_path, version, Bundler.self_manager.fetch_gem(version))
       elsif SharedHelpers.glob_files_in_dir("bundler-[0-9]*.gem", cache_path.to_s).any?
         Bundler.ui.warn "bundler-#{version} isn't cached because it has no .gem file here. Run `bundle cache` to download it."
       end
@@ -328,11 +328,11 @@ module Bundler
 
     # A broken .gem file in the cache would fail every later command, so only
     # a complete and verified one gets its final name.
-    def store_bundler(cache_path, file_name, content)
-      temporary_path = File.join(cache_path, "#{file_name}.#{Process.pid}.tmp")
+    def store_bundler(cache_path, version, content)
+      temporary_path = File.join(cache_path, "bundler-#{version}.gem.#{Process.pid}.tmp")
       Gem.write_binary(temporary_path, content)
-      Bundler.self_manager.verified_spec(temporary_path)
-      File.rename(temporary_path, File.join(cache_path, file_name))
+      spec = Bundler.self_manager.verified_spec(temporary_path, version)
+      File.rename(temporary_path, File.join(cache_path, spec.file_name))
     ensure
       FileUtils.rm_f(temporary_path)
     end
