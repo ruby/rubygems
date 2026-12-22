@@ -228,6 +228,9 @@ module Bundler
 
       if options[:add_checksums] || (!options[:local] && (install_needed? || refetch_needed?(options) || @locked_spec_with_empty_checksums))
         sources.remote!
+        # Checking what is missing resolved without the remote specs, which
+        # #redundant_ruby_variants needs.
+        @resolve = nil if no_resolve_needed?
         true
       else
         # A locked local install skips the missing specs check that preloads Git sources.
@@ -386,10 +389,10 @@ module Bundler
           SpecSet.new(filter_specs(@locked_specs, @dependencies - deleted_deps))
         else
           Bundler.ui.debug "Found no changes, using resolution from the lockfile"
-          if @removed_platforms.any? || @locked_gems.may_include_redundant_platform_specific_gems? || redundant_ruby_variants_locked?
+          if @removed_platforms.any? || @locked_gems.may_include_redundant_platform_specific_gems?
             SpecSet.new(filter_specs(@locked_specs, @dependencies))
           else
-            @locked_specs
+            without_redundant_ruby_variants(@locked_specs)
           end
         end
       else
@@ -650,13 +653,33 @@ module Bundler
     private
 
     # Bundler 4.1.0 to 4.1.2 locked ruby variants next to the java ones even
-    # when only java platforms are locked. See Resolver#ruby_fallback_useful?
-    def redundant_ruby_variants_locked?
-      return false unless platforms.all? {|platform| Gem::Platform.generic(platform) == Gem::Platform::JAVA }
+    # when only java platforms are locked. A java variant that is still
+    # available and has the same requirements serves every JRuby that could use
+    # the ruby one, so drop those, along with what only they depend on.
+    def without_redundant_ruby_variants(specs)
+      redundant = redundant_ruby_variants(specs)
+      return specs if redundant.empty?
 
-      @locked_specs.any? do |spec|
-        spec.platform == Gem::Platform::RUBY &&
-          @locked_specs[spec.name].any? {|other| other.version == spec.version && other.platform != Gem::Platform::RUBY }
+      remaining = SpecSet.new(specs.to_a - redundant)
+      needed_names = remaining.for(dependencies, platforms | [Gem::Platform::RUBY]).map(&:name)
+      SpecSet.new(remaining.select {|spec| needed_names.include?(spec.name) })
+    end
+
+    def redundant_ruby_variants(specs)
+      return [] unless platforms.all? {|platform| Gem::Platform.generic(platform) == Gem::Platform::JAVA }
+
+      forced_names = dependencies.select(&:force_ruby_platform).map(&:name)
+
+      specs.select do |spec|
+        next if spec.platform != Gem::Platform::RUBY || forced_names.include?(spec.name)
+        next if specs[spec.name].none? {|other| other.version == spec.version && other.platform == Gem::Platform::JAVA }
+
+        available = spec.source.specs.search([spec.name, spec.version])
+        ruby, java = [Gem::Platform::RUBY, Gem::Platform::JAVA].map {|platform| available.find {|s| s.platform == platform } }
+
+        ruby && java &&
+          ruby.required_ruby_version == java.required_ruby_version &&
+          ruby.required_rubygems_version == java.required_rubygems_version
       end
     end
 
@@ -937,7 +960,7 @@ module Bundler
       local_platform_needed_for_resolvability = @most_specific_non_local_locked_platform && !@platforms.include?(Bundler.local_platform)
       @platforms << Bundler.local_platform if local_platform_needed_for_resolvability
 
-      result = SpecSet.new(resolver.start)
+      result = without_redundant_ruby_variants(SpecSet.new(resolver.start))
 
       @cooldown_skipped = resolver.cooldown_skipped
 

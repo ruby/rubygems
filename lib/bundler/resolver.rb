@@ -110,9 +110,7 @@ module Bundler
       resolved_specs = result.flat_map {|package, version| version.to_specs(package, @most_specific_locked_platform) }
       check_replaced_gems(resolved_specs)
       Override.attach(resolved_specs, @base.overrides)
-      locked_variants = @base.locked_specs
-      locked_variants = locked_variants.reject {|s| s.platform == Gem::Platform::RUBY } unless ruby_fallback_useful?
-      spec_set = SpecSet.new(resolved_specs).specs_with_additional_variants_from(locked_variants)
+      spec_set = SpecSet.new(resolved_specs).specs_with_additional_variants_from(@base.locked_specs)
       @cooldown_skipped = cooldown_skipped_summary(spec_set)
       spec_set
     rescue Gem::PubGrub::SolveFailure => e
