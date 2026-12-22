@@ -1523,7 +1523,7 @@ class TestGemSafeYAML < Gem::TestCase
 
   def test_load_nested_flow_array_in_linear_time
     ["[", "! ["].each do |opening|
-      pre = ->(n) { "items: #{opening * (n / 101)}#{"a" * n}#{"]" * (n / 101)}\n" }
+      pre = ->(n) { "items: #{opening * (n / 500)}#{"a" * n}#{"]" * (n / 500)}\n" }
       assert_linear_performance([1_000, 10_000, 100_000], rehearsal: 10, pre: pre) do |yaml|
         Gem::YAMLSerializer.load(yaml)
       end

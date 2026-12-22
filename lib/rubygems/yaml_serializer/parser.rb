@@ -413,9 +413,9 @@ module Gem
         stack = [root]
         pos = 0
 
-        while content.byteindex(stack.size > 1 ? NESTED_FLOW_SEQUENCE_ENTRY_RE : FLOW_SEQUENCE_ENTRY_RE, pos)
+        while (index = content.byteindex(stack.size > 1 ? NESTED_FLOW_SEQUENCE_ENTRY_RE : FLOW_SEQUENCE_ENTRY_RE, pos))
           entry = $&
-          pos = $~.byteoffset(0).last
+          pos = index + entry.bytesize
 
           if ["[", "! ["].include?(entry)
             raise_max_nesting! if stack.size >= MAX_NESTING_DEPTH
