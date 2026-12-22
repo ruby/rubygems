@@ -663,6 +663,26 @@ RSpec.describe "bundle install across platforms" do
       end
     end
 
+    it "keeps it when the java one is installed but no longer available" do
+      build_repo4 do
+        build_gem "rack", "3.2.4"
+        build_gem "foo", "1.0"
+        build_gem("foo", "1.0") {|s| s.platform = "java" }
+      end
+
+      lockfile original = java_only_lockfile
+
+      simulate_platform "universal-java" do
+        bundle "install", env: { "BUNDLE_FROZEN" => "true" }
+        expect(the_bundle).to include_gems "foo 1.0 java"
+
+        build_repo4 { FileUtils.rm gem_repo4("gems", "foo-1.0-java.gem") }
+
+        bundle "lock"
+        expect(lockfile).to eq original
+      end
+    end
+
     it "keeps it when the source can't be reached" do
       build_repo4 do
         build_gem "rack", "3.2.4"

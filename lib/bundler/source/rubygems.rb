@@ -319,6 +319,11 @@ module Bundler
         specs.use remote_specs
       end
 
+      # Unlike #specs, leaves out yanked gems that are still installed or cached.
+      def remote_variants(name, version)
+        @allow_remote ? remote_specs.search([name, version]) : []
+      end
+
       def dependency_names_to_double_check
         names = []
         remote_specs.each do |spec|

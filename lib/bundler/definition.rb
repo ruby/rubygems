@@ -227,10 +227,10 @@ module Bundler
       sources.cached!
 
       if options[:add_checksums] || (!options[:local] && (install_needed? || refetch_needed?(options) || @locked_spec_with_empty_checksums))
-        sources.remote!
         # Checking what is missing resolved without the remote specs, which
         # #redundant_ruby_variants needs.
         @resolve = nil if no_resolve_needed?
+        sources.remote!
         true
       else
         # A locked local install skips the missing specs check that preloads Git sources.
@@ -678,9 +678,11 @@ module Bundler
         next if spec.platform != Gem::Platform::RUBY || forced_names.include?(spec.name)
         next if specs[spec.name].none? {|other| other.version == spec.version && other.platform == Gem::Platform::JAVA }
 
-        available = spec.source.specs.search([spec.name, spec.version])
+        next unless spec.source.is_a?(Source::Rubygems)
+
+        available = spec.source.remote_variants(spec.name, spec.version)
         ruby, java = [Gem::Platform::RUBY, Gem::Platform::JAVA].map do |platform|
-          variant = available.find {|s| s.platform == platform }
+          variant = available.find {|s| s.platform == platform && s.content_address.nil? }
           # Matching loads the requirements that some indexes omit.
           variant && [variant.matches_current_ruby?, variant.matches_current_rubygems?] &&
             [variant.required_ruby_version, variant.required_rubygems_version]
