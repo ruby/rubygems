@@ -2,6 +2,39 @@
 
 Bundler's changelog before 4.0.0, when it was versioned separately from RubyGems, is in [doc/CHANGELOG-bundler-2.x.md](https://github.com/ruby/rubygems/blob/master/doc/CHANGELOG-bundler-2.x.md).
 
+## 4.1.3 / 2026-12-22
+
+### RubyGems
+
+#### Enhancements:
+
+* Update vendored uri, net-http and fileutils. Pull request [#10225](https://github.com/ruby/rubygems/pull/10225) by Hiroshi SHIBATA
+* Clean executable names printed by gem uninstall. Pull request [#10224](https://github.com/ruby/rubygems/pull/10224) by Hiroshi SHIBATA and parel
+* Installs bundler 4.1.3 as a default gem.
+
+#### Bug fixes:
+
+* Keep prereleases under --force when no stable version exists. Pull request [#10210](https://github.com/ruby/rubygems/pull/10210) by Atlearia
+* Read single-quoted scalars whose closing quote starts a line. Pull request [#10217](https://github.com/ruby/rubygems/pull/10217) by Hiroshi SHIBATA
+* Read "!"-tagged quoted scalars containing ": " in YAMLSerializer. Pull request [#10218](https://github.com/ruby/rubygems/pull/10218) by Hiroshi SHIBATA
+* Show each matching path once in `gem which --all`. Pull request [#10213](https://github.com/ruby/rubygems/pull/10213) by Andy Zhang
+* Honor --explain when updating RubyGems itself. Pull request [#10205](https://github.com/ruby/rubygems/pull/10205) by RemiKG
+* Fix Bundler installs of gems with CMake extensions. Pull request [#10206](https://github.com/ruby/rubygems/pull/10206) by RemiKG
+* Do not clone git gems excluded from gem dependencies. Pull request [#10204](https://github.com/ruby/rubygems/pull/10204) by Hiroshi SHIBATA
+
+### Bundler
+
+#### Enhancements:
+
+* Update vendored uri, net-http and fileutils. Pull request [#10225](https://github.com/ruby/rubygems/pull/10225) by Hiroshi SHIBATA
+
+#### Bug fixes:
+
+* Fix `bundle lock --update` keeping the first git source at its old revision. Pull request [#10143](https://github.com/ruby/rubygems/pull/10143) by Amine BOUKERFA
+* Do not lock ruby fallback variants on java-only resolutions. Pull request [#10223](https://github.com/ruby/rubygems/pull/10223) by Hiroshi SHIBATA
+* Keep plugin auto-registration from stopping the bundle or removing gems. Pull request [#10216](https://github.com/ruby/rubygems/pull/10216) by Hiroshi SHIBATA
+* Keep the locked version of gems named in bundle update under cooldown. Pull request [#10016](https://github.com/ruby/rubygems/pull/10016) by Denis Talakevich
+
 ## 4.1.2 / 2026-12-09
 
 ### RubyGems
