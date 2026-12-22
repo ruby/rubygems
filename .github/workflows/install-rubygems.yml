@@ -114,7 +114,10 @@ jobs:
           gem install nexus:1.5.2
           gem nexus --help
       - name: Check gem exec preserves app name
-        run: gem exec kamal help | grep -q 'kamal help'
+        # kamal 2.13 allows net-ssh 8, which depends on openssl >= 3.2. That
+        # conflicts with the openssl 3.1 default gem already loaded on Ruby 3.2.
+        # Temporarily pin kamal below 2.13 on Ruby 3.2.
+        run: gem exec ${{ matrix.ruby.name == '3.2' && '"kamal:<2.13"' || 'kamal' }} help | grep -q 'kamal help'
         if: matrix.ruby.name != 'truffleruby' && matrix.ruby.name != 'jruby'
     timeout-minutes: 10
 
