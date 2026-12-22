@@ -28,6 +28,10 @@ Don't install the gems, only update the cache\.
 .TP
 \fB\-\-quiet\fR
 Only output warnings and errors\.
+.SH "BUNDLER ITSELF"
+\fBbundle cache\fR also stores the version of Bundler that the lockfile (\fBBUNDLED WITH\fR) or the \fBversion\fR setting selects, downloading it from \fBrubygems\.org\fR when no \fB\.gem\fR file for it is installed\. \fBbundle install(1)\fR \fIbundle\-install\.1\.html\fR prefers that file when it switches to the selected version, and \fBbundle install \-\-local\fR can switch to it without network access\.
+.P
+\fBbundle cache\fR runs with the selected version, so versions of Bundler that don't support this don't store themselves\.
 .SH "GIT AND PATH GEMS"
 The \fBbundle cache\fR command can also package \fB:git\fR and \fB:path\fR dependencies besides \.gem files\. This can be disabled setting \fBcache_all\fR to false\.
 .SH "SUPPORT FOR MULTIPLE PLATFORMS"

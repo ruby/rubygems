@@ -108,7 +108,7 @@ module Bundler
 
     alias_method :gems, :specs
 
-    def cache(custom_path = nil, local = false)
+    def cache(custom_path = nil, local = false, fetch_bundler: false)
       cache_path = Bundler.app_cache(custom_path)
       SharedHelpers.filesystem_access(cache_path) do |p|
         FileUtils.mkdir_p(p)
@@ -143,7 +143,7 @@ module Bundler
         end
       end
 
-      cache_locked_bundler(custom_path, local)
+      cache_bundler(custom_path, fetch: fetch_bundler)
 
       SharedHelpers.glob_files_in_dir("*/.git", cache_path.to_s).each do |git_dir|
         FileUtils.rm_rf(git_dir)
@@ -299,55 +299,51 @@ module Bundler
       end
     end
 
-    # The bundler that runs `bundle cache` need not be the one the lockfile
-    # pins, so cache the locked one, which is what SelfManager switches to.
-    # A default gem bundler has no .gem, so fetch one, but never fail the
+    # The running bundler need not be the one SelfManager switches to, so cache
+    # that one. A default gem bundler has no .gem to copy. Never fail the
     # command over it.
-    def cache_locked_bundler(custom_path, local)
-      version = locked_bundler_version
+    def cache_bundler(custom_path, fetch:)
+      version = bundler_version_to_cache
       return if version.nil? || version.to_s.end_with?(".dev")
 
       cache_path = Bundler.app_cache(custom_path)
       file_name = "bundler-#{version}.gem"
       return if File.exist?(File.join(cache_path, file_name))
 
-      gem_path = Bundler.rubygems.find_bundler(version)&.cache_file
-      if gem_path && File.exist?(gem_path)
+      # With `path` set, the running bundler may live outside of the bundle.
+      candidates = [Bundler.rubygems.find_bundler(version), Gem.loaded_specs["bundler"]].compact
+      gem_path = candidates.select {|s| s.version == version }.map(&:cache_file).find {|path| File.exist?(path) }
+
+      if gem_path
         Bundler.ui.info "  * #{file_name}"
         FileUtils.cp(gem_path, cache_path)
-      elsif !local
-        fetch_locked_bundler(version, custom_path)
+      elsif fetch
+        if spec = Bundler.self_manager.remote_spec(version)
+          spec.source.cache(spec, custom_path)
+        else
+          Bundler.ui.warn "bundler-#{version} can't be cached because it isn't installed locally or available at https://rubygems.org/."
+        end
       end
-    end
-
-    def fetch_locked_bundler(version, custom_path)
-      source = Source::Rubygems.new("remotes" => @definition.sources.global_rubygems_source.remotes)
-      source.remote!
-      source.add_dependency_names("bundler")
-      spec = source.specs.search(["bundler", version]).first
-
-      if spec
-        source.cache(spec, custom_path)
-      else
-        Bundler.ui.warn "bundler-#{version} can't be cached because it isn't installed locally or available from your Gemfile's global source."
-      end
-    rescue BundlerError => e
+    rescue BundlerError, SystemCallError => e
       Bundler.ui.warn "bundler-#{version} can't be cached: #{e.message}"
     end
 
-    def locked_bundler_version
-      version = LockfileParser.bundled_with
-      Gem::Version.new(version) if version && Gem::Version.correct?(version)
+    def bundler_version_to_cache
+      version = Bundler.settings[:version]
+      return if version == "system"
+
+      version = LockfileParser.bundled_with if version == "lockfile"
+      Gem::Version.new(version) if version && !version.strip.empty? && Gem::Version.correct?(version)
     end
 
     def prune_gem_cache(resolve, cache_path)
       cached = SharedHelpers.glob_files_in_dir("*.gem", cache_path.to_s)
-      locked_bundler = locked_bundler_version
+      bundler_version = bundler_version_to_cache
 
       cached = cached.delete_if do |path|
         spec = Bundler.rubygems.spec_from_gem path
 
-        next true if spec.name == "bundler" && spec.version == locked_bundler
+        next true if spec.name == "bundler" && spec.version == bundler_version
 
         resolve.any? do |s|
           s.name == spec.name && s.version == spec.version && !s.source.is_a?(Bundler::Source::Git)

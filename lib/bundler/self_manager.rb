@@ -39,6 +39,10 @@ module Bundler
       restart_with(version)
     end
 
+    def remote_spec(version)
+      remote_specs.find {|spec| spec.version == version }
+    end
+
     private
 
     def announce_install(restart_version)
@@ -142,9 +146,11 @@ module Bundler
       path = Bundler.app_cache.join("bundler-#{version}.gem")
       return unless path.file?
 
+      spec = Bundler.rubygems.spec_from_gem(path.to_s)
+      return unless spec.name == "bundler" && spec.version == version && spec.matches_current_metadata?
+
       source = Bundler::Source::Rubygems.new("allow_local" => true)
       source.cached!
-      spec = Bundler.rubygems.spec_from_gem(path.to_s)
       spec.source = source
       spec
     end
