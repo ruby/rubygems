@@ -551,6 +551,19 @@ E
       expect(err).to eq "The options global and local were specified. Please only use one of the switches at a time."
     end
 
+    it "set does not print the credentials it replaces" do
+      bundle "config set --local gems.myserver.com user:password"
+      bundle "config set --local gems.myserver.com user:new"
+      expect(out).to eq "You are replacing the current local value of gems.myserver.com, which is currently \"user:[REDACTED]\""
+
+      bundle "config set --local mirror.all https://user:password@mirror.example.com"
+      bundle "config set --local mirror.all https://mirror.example.com"
+      expect(out).to eq "You are replacing the current local value of mirror.all, which is currently \"https://user:[REDACTED]@mirror.example.com\""
+
+      bundle "config set --global gems.myserver.com user:global"
+      expect(out).to eq "Your application has set gems.myserver.com to \"user:[REDACTED]\". This will override the global value you are currently setting"
+    end
+
     it "unset" do
       bundle "config unset foo"
       expect(out).to eq ""

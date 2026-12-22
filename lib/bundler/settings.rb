@@ -232,6 +232,23 @@ module Bundler
       end
     end
 
+    def printable_value(value, key)
+      converted = converted_value(value, key)
+      return converted unless converted.is_a?(String)
+
+      if self.class.key_to_s(key).start_with?("mirror.")
+        converted.sub(URL_USERINFO) {|userinfo| redacted_userinfo(userinfo) }
+      elsif is_string(key)
+        converted
+      elsif is_credential(key)
+        "[REDACTED]"
+      elsif is_userinfo(converted)
+        redacted_userinfo(converted)
+      else
+        converted
+      end
+    end
+
     def pretty_values_for(exposed_key)
       key = key_for(exposed_key)
 
@@ -755,23 +772,6 @@ module Bundler
         value.to_i
       else
         value.to_s
-      end
-    end
-
-    def printable_value(value, key)
-      converted = converted_value(value, key)
-      return converted unless converted.is_a?(String)
-
-      if self.class.key_to_s(key).start_with?("mirror.")
-        converted.sub(URL_USERINFO) {|userinfo| redacted_userinfo(userinfo) }
-      elsif is_string(key)
-        converted
-      elsif is_credential(key)
-        "[REDACTED]"
-      elsif is_userinfo(converted)
-        redacted_userinfo(converted)
-      else
-        converted
       end
     end
 
