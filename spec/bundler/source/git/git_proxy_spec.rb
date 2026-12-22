@@ -455,6 +455,20 @@ RSpec.describe Bundler::Source::Git::GitProxy do
     end
   end
 
+  context "when ref is a full commit id" do
+    { "SHA-1" => "a" * 40, "SHA-256" => "a" * 64 }.each do |format, commit|
+      context "in a #{format} repository" do
+        let(:ref) { commit }
+
+        it "fetches only that commit" do
+          expect(git_proxy).to receive(:capture).with([*base_clone_args, "--", uri, path.to_s], nil).and_return(["", "", clone_result])
+          expect(git_proxy).to receive(:capture).with([*base_fetch_args, "--", uri, "#{commit}:refs/#{commit}-sha"], path).and_return(["", "", clone_result])
+          git_proxy.checkout
+        end
+      end
+    end
+  end
+
   describe "#installed_to?" do
     let(:destination) { "install/dir" }
     let(:destination_dir_exists) { true }
