@@ -187,7 +187,7 @@ RSpec.describe "Self management" do
       lockfile_bundled_with(missing_minor)
 
       bundle "cache"
-      expect(err).to include("bundler-#{missing_minor} can't be cached because it isn't installed locally or available at https://rubygems.org/.")
+      expect(err).to include("bundler-#{missing_minor} can't be cached: ")
       expect(bundled_app("vendor/cache/myrack-1.0.0.gem")).to exist
     end
 
@@ -266,10 +266,76 @@ RSpec.describe "Self management" do
       FileUtils.mkdir_p bundled_app("vendor/cache")
 
       bundle "install"
+      expect(out).not_to include("Fetching bundler")
       bundle "update --all"
       expect(out).not_to include("Fetching bundler")
       expect(bundled_app("vendor/cache/myrack-1.0.0.gem")).to exist
       expect(bundled_app("vendor/cache/bundler-#{current_version}.gem")).not_to exist
+    end
+
+    it "does not install a locked version in vendor/cache that does not match the lockfile checksum" do
+      lockfile_bundled_with(previous_minor)
+
+      bundle_config "path vendor/bundle"
+      bundle "install"
+      bundle "cache"
+      FileUtils.rm_r(bundled_app("vendor/bundle"))
+
+      lockfile <<~L
+        GEM
+          remote: https://gem.repo4/
+          specs:
+            myrack (1.0.0)
+
+        PLATFORMS
+          ruby
+
+        DEPENDENCIES
+          myrack
+
+        CHECKSUMS
+          bundler (#{previous_minor}) sha256=#{"0" * 64}
+
+        BUNDLED WITH
+          #{previous_minor}
+      L
+
+      ["install --local", "install"].each do |command|
+        bundle command, raise_on_error: false
+        expect(exitstatus).to eq(37)
+        expect(err).to include("Bundler found mismatched checksums.")
+        expect(vendored_gems("gems/bundler-#{previous_minor}")).not_to exist
+      end
+    end
+
+    it "warns and goes on with bundle cache when the downloaded file isn't a gem" do
+      File.write(gem_repo4("gems/bundler-#{current_version}.gem"), "<html></html>")
+      FileUtils.rm_f system_gem_path("cache/bundler-#{current_version}.gem")
+      lockfile_bundled_with(current_version)
+
+      bundle "cache"
+      expect(err).to include("bundler-#{current_version} can't be cached: ")
+      expect(Dir.children(bundled_app("vendor/cache"))).to eq(["myrack-1.0.0.gem"])
+    end
+
+    it "keeps the cached locked version when another version is configured" do
+      lockfile_bundled_with(previous_minor)
+
+      bundle_config "path vendor/bundle"
+      bundle "install"
+      bundle "cache"
+      bundle "install", env: { "BUNDLE_VERSION" => "system" }
+      expect(bundled_app("vendor/cache/bundler-#{previous_minor}.gem")).to exist
+    end
+
+    it "points to bundle cache when the new locked version replaces a cached one without a .gem file" do
+      lockfile_bundled_with(current_version)
+      FileUtils.rm_f system_gem_path("cache/bundler-#{current_version}.gem")
+      FileUtils.mkdir_p bundled_app("vendor/cache")
+      FileUtils.cp gem_repo4("gems/bundler-#{previous_minor}.gem"), bundled_app("vendor/cache")
+
+      bundle "install"
+      expect(err).to include("bundler-#{current_version} isn't cached because it has no .gem file here. Run `bundle cache` to download it.")
     end
 
     it "warns and goes on when the locked version can't be written to vendor/cache", :permissions do

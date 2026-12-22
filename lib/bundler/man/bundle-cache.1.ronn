@@ -44,8 +44,11 @@ no `.gem` file for it is installed. [`bundle install(1)`](bundle-install.1.html)
 prefers that file when it switches to the selected version, and `bundle install
 --local` can switch to it without network access.
 
-`bundle cache` runs with the selected version, so versions of Bundler that don't
-support this don't store themselves.
+Other commands that update the cache, like `bundle install`, store that version
+when its `.gem` file is installed, but don't download it.
+
+`bundle cache` usually runs with the selected version, and versions of Bundler
+that don't support this neither store themselves nor keep the stored file.
 
 ## GIT AND PATH GEMS
 

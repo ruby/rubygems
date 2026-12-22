@@ -39,8 +39,29 @@ module Bundler
       restart_with(version)
     end
 
-    def remote_spec(version)
-      remote_specs.find {|spec| spec.version == version }
+    # Reads the file directly, because walking the index can take many minutes
+    # when the network drops the requests.
+    def fetch_gem(version)
+      remote = Source::Rubygems::Remote.new(Gem::URI("https://rubygems.org/"))
+      Fetcher.new(remote).fetch_gem("bundler-#{version}.gem")
+    end
+
+    def cached_gem_path(version, cache_path = Bundler.app_cache)
+      SharedHelpers.glob_files_in_dir("bundler-*.gem", cache_path.to_s).find do |path|
+        file_version = File.basename(path, ".gem").delete_prefix("bundler-")
+        Gem::Version.correct?(file_version) && Gem::Version.new(file_version) == version
+      end
+    end
+
+    # Reads the spec of a bundler .gem file, checking the file against the
+    # lockfile like any other gem.
+    def verified_spec(path)
+      spec = Bundler.rubygems.spec_from_gem(path)
+      return spec unless Bundler.default_lockfile.file?
+
+      locked = LockfileParser.new(Bundler.read_file(Bundler.default_lockfile))
+      locked.metadata_source.checksum_store.register(spec, Checksum.from_gem_package(Gem::Package.new(path)))
+      spec
     end
 
     private
@@ -143,10 +164,9 @@ module Bundler
     # offline machine can switch to it. Read only that file, not every gem
     # there.
     def cached_spec(version)
-      path = Bundler.app_cache.join("bundler-#{version}.gem")
-      return unless path.file?
+      return unless path = cached_gem_path(version)
 
-      spec = Bundler.rubygems.spec_from_gem(path.to_s)
+      spec = verified_spec(path)
       return unless spec.name == "bundler" && spec.version == version && spec.matches_current_metadata?
 
       source = Bundler::Source::Rubygems.new("allow_local" => true)
