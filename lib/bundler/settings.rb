@@ -762,23 +762,34 @@ module Bundler
       converted = converted_value(value, key)
       return converted unless converted.is_a?(String)
 
-      if is_string(key)
+      if self.class.key_to_s(key).start_with?("mirror.")
+        converted.sub(URL_USERINFO) {|userinfo| redacted_userinfo(userinfo) }
+      elsif is_string(key)
         converted
       elsif is_credential(key)
         "[REDACTED]"
       elsif is_userinfo(converted)
-        username, pass = converted.split(":", 2)
-
-        if pass == "x-oauth-basic"
-          username = "[REDACTED]"
-        else
-          pass = "[REDACTED]"
-        end
-
-        [username, pass].join(":")
+        redacted_userinfo(converted)
       else
         converted
       end
+    end
+
+    URL_USERINFO = %r{\A[a-z][a-z0-9+.-]*://\K[^/?#]+(?=@)}i
+
+    def redacted_userinfo(userinfo)
+      username, pass = userinfo.split(":", 2)
+
+      # Without a password, the username is the token.
+      return "[REDACTED]" if pass.nil? || pass.empty?
+
+      if pass == "x-oauth-basic"
+        username = "[REDACTED]"
+      else
+        pass = "[REDACTED]"
+      end
+
+      [username, pass].join(":")
     end
 
     def global_config_file

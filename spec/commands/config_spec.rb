@@ -499,6 +499,21 @@ E
       expect(out).to eq "gems.myserver.com=api_token:x-oauth-basic"
     end
 
+    it "list and get with credentials in a mirror URL" do
+      bundle "config set mirror.https://rubygems.org https://user:password@mirror.example.com/gems"
+
+      bundle "config list"
+      expect(out).to include("\"https://user:[REDACTED]@mirror.example.com/gems\"")
+      expect(out).not_to include("password")
+
+      bundle "config get mirror.https://rubygems.org"
+      expect(out).to include("\"https://user:[REDACTED]@mirror.example.com/gems\"")
+      expect(out).not_to include("password")
+
+      bundle "config list", parseable: true
+      expect(out).to eq "mirror.https://rubygems.org/=https://user:password@mirror.example.com/gems"
+    end
+
     it "get" do
       ENV["BUNDLE_BAR"] = "bar_val"
 

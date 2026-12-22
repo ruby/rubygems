@@ -139,6 +139,20 @@ RSpec.describe Bundler::Env do
       end
     end
 
+    context "when there's bundler config with credentials in a mirror URL" do
+      before do
+        bundle "config set mirror.https://rubygems.org https://user:pass@localgemserver.test/"
+      end
+
+      let(:output) { described_class.report(print_gemfile: true) }
+
+      it "prints the config with redacted values" do
+        skip "temp dir is on a different drive than the source tree" if tmp_and_source_on_different_drives?
+        expect(output).to include("https://user:[REDACTED]@localgemserver.test/")
+        expect(output).to_not include("user:pass")
+      end
+    end
+
     context "when Gemfile contains a gemspec and print_gemspecs is true" do
       let(:gemspec) do
         <<~GEMSPEC
