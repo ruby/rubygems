@@ -2,6 +2,61 @@
 
 Bundler's changelog before 4.0.0, when it was versioned separately from RubyGems, is in [doc/CHANGELOG-bundler-2.x.md](https://github.com/ruby/rubygems/blob/master/doc/CHANGELOG-bundler-2.x.md).
 
+## 4.1.4 / 2026-12-23
+
+### RubyGems
+
+#### Enhancements:
+
+* Installs bundler 4.1.4 as a default gem.
+
+#### Bug fixes:
+
+* Find an API key that a plugin added with a trailing slash. Pull request [#10255](https://github.com/ruby/rubygems/pull/10255) by Hiroshi SHIBATA
+* Exit with 1 when `gem unpack` rejects a file name. Pull request [#10252](https://github.com/ruby/rubygems/pull/10252) by Hiroshi SHIBATA
+* Read nested flow sequences in Gem::YAMLSerializer in one pass. Pull request [#10245](https://github.com/ruby/rubygems/pull/10245) by Hiroshi SHIBATA
+* Use limit_read in Gem::Package.raw_spec. Pull request [#10243](https://github.com/ruby/rubygems/pull/10243) by Hiroshi SHIBATA
+* Check the symlink parent right before creating the symlink. Pull request [#10242](https://github.com/ruby/rubygems/pull/10242) by Hiroshi SHIBATA
+* Unpack a local gem into a directory named after its file. Pull request [#10240](https://github.com/ruby/rubygems/pull/10240) by Hiroshi SHIBATA
+* Find the API key of a host written with a trailing slash. Pull request [#10247](https://github.com/ruby/rubygems/pull/10247) by Hiroshi SHIBATA
+
+### Bundler
+
+#### Bug fixes:
+
+* Redact mirror URLs that are not valid UTF-8. Pull request [#10253](https://github.com/ruby/rubygems/pull/10253) by Hiroshi SHIBATA
+* Redact credentials in mirror URLs when displaying settings. Pull request [#10246](https://github.com/ruby/rubygems/pull/10246) by Hiroshi SHIBATA
+* Suggest a `<value>` placeholder in the bundle config deprecation warning. Pull request [#10241](https://github.com/ruby/rubygems/pull/10241) by Hiroshi SHIBATA
+
+#### Security:
+
+* Compare all sources when replacing a registered checksum ([GHSA-f5cg-m332-p2w3](https://github.com/ruby/rubygems/security/advisories/GHSA-f5cg-m332-p2w3)). Pull request [#10265](https://github.com/ruby/rubygems/pull/10265) by Hiroshi SHIBATA
+
+## 4.0.26 / 2026-12-23
+
+### RubyGems
+
+#### Bug fixes:
+
+* Find an API key that a plugin added with a trailing slash. Pull request [#10255](https://github.com/ruby/rubygems/pull/10255) by Hiroshi SHIBATA
+* Exit with 1 when `gem unpack` rejects a file name. Pull request [#10252](https://github.com/ruby/rubygems/pull/10252) by Hiroshi SHIBATA
+* Use limit_read in Gem::Package.raw_spec. Pull request [#10243](https://github.com/ruby/rubygems/pull/10243) by Hiroshi SHIBATA
+* Check the symlink parent right before creating the symlink. Pull request [#10242](https://github.com/ruby/rubygems/pull/10242) by Hiroshi SHIBATA
+* Unpack a local gem into a directory named after its file. Pull request [#10240](https://github.com/ruby/rubygems/pull/10240) by Hiroshi SHIBATA
+* Find the API key of a host written with a trailing slash. Pull request [#10247](https://github.com/ruby/rubygems/pull/10247) by Hiroshi SHIBATA
+
+### Bundler
+
+#### Bug fixes:
+
+* Redact mirror URLs that are not valid UTF-8. Pull request [#10253](https://github.com/ruby/rubygems/pull/10253) by Hiroshi SHIBATA
+* Redact credentials in mirror URLs when displaying settings. Pull request [#10246](https://github.com/ruby/rubygems/pull/10246) by Hiroshi SHIBATA
+* Suggest a `<value>` placeholder in the bundle config deprecation warning. Pull request [#10241](https://github.com/ruby/rubygems/pull/10241) by Hiroshi SHIBATA
+
+#### Security:
+
+* Compare all sources when replacing a registered checksum ([GHSA-f5cg-m332-p2w3](https://github.com/ruby/rubygems/security/advisories/GHSA-f5cg-m332-p2w3)). Pull request [#10265](https://github.com/ruby/rubygems/pull/10265) by Hiroshi SHIBATA
+
 ## 4.1.3 / 2026-12-22
 
 ### RubyGems
