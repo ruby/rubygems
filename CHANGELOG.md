@@ -25,7 +25,7 @@ Bundler's changelog before 4.0.0, when it was versioned separately from RubyGems
 
 #### Security:
 
-* Compare all sources when replacing a registered checksum. Pull request [#10265](https://github.com/ruby/rubygems/pull/10265) by Hiroshi SHIBATA
+* Compare all sources when replacing a registered checksum ([GHSA-f5cg-m332-p2w3](https://github.com/ruby/rubygems/security/advisories/GHSA-f5cg-m332-p2w3)). Pull request [#10265](https://github.com/ruby/rubygems/pull/10265) by Hiroshi SHIBATA
 
 ## 4.1.3 / 2026-12-22
 
