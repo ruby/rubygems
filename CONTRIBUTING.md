@@ -62,9 +62,9 @@ Community involvement is vital to both projects:
 
 ## Supporting the Projects
 
-Both RubyGems and Bundler are managed by [Ruby Central](https://rubycentral.org), a non-profit organization supporting the Ruby community through projects like these, as well as [RubyConf](https://rubyconf.org) and [RubyGems.org](https://rubygems.org).
+RubyGems is a community project. Please consider sponsoring [individual contributors for their great OSS
+work](https://github.com/ruby/rubygems/graphs/contributors).
 
-You can support Ruby Central by:
-
-- Attending or [sponsoring](mailto:sponsors@rubycentral.org) a conference
-- [Joining as a supporting member](https://rubycentral.org/#/portal/signup)
+In addition, Ruby Central administers grant-funded work for improvements to `ruby/rubygems`, as well as running
+RubyGems.org (the service). You can support Ruby Central by attending or [sponsoring](mailto:sponsors@rubycentral.org)
+a [RubyConf](https://rubyconf.org/), or by [joining as a supporting member](https://rubycentral.org/#/portal/signup).
