@@ -779,7 +779,8 @@ module Bundler
     URL_USERINFO = %r{\A[a-z][a-z0-9+.-]*://\K[^/?#]+(?=@)}i
 
     def redacted_userinfo(userinfo)
-      username, pass = userinfo.split(":", 2)
+      # Split bytewise, because the value may not be valid UTF-8.
+      username, pass = userinfo.b.split(":", 2)
 
       # Without a password, the username is the token.
       return "[REDACTED]" if pass.nil? || pass.empty?
@@ -790,7 +791,7 @@ module Bundler
         pass = "[REDACTED]"
       end
 
-      [username, pass].join(":")
+      [username, pass].join(":").force_encoding(userinfo.encoding)
     end
 
     def global_config_file
