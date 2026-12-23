@@ -92,11 +92,15 @@ To preview your changes as they will print out for Bundler users, you'll need to
 
 ```
 $ bin/rake dev:deps
-$ bin/rake man:build
+$ bin/rake man:set_current_date man:build
 $ man ./lib/bundler/man/bundle-cookies.1
 ```
 
-If you make more changes to `bundle-cookies.1.ronn`, you'll need to run the `bin/rake man:build` again before previewing.
+If you make more changes to `bundle-cookies.1.ronn`, you'll need to run `bin/rake man:set_current_date man:build` again before previewing.
+
+`man:set_current_date` keeps the date that is already in the pages. Without it, every page changes to today's date. Commit the generated page together with its `.ronn` source.
+
+`man:build` deletes the generated pages before it writes them, so if it fails halfway, restore the missing ones with `git checkout`.
 
 The [Bundler command reference](https://guides.rubygems.org/command-reference/bundle/) on RubyGems Guides is generated from these `.ronn` files by the `bundler_reference` task in the [rubygems/guides](https://github.com/rubygems/guides) repository, and republished when RubyGems is released.
 
