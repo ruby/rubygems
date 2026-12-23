@@ -1,0 +1,27 @@
+# AGENTS.md
+
+RubyGems (`lib/rubygems/`, tested with test-unit in `test/`) and Bundler (`lib/bundler/`, tested with RSpec in `spec/`) share this repository. There is no root `Gemfile`. Run `bin/rake setup` instead of `bundle install`. Contributor documentation is in `CONTRIBUTING.md` and `doc/`.
+
+## Protect the user's environment
+
+- Reproduce problems with `BUNDLE_USER_CONFIG=/dev/null`, a scratch `GEM_HOME` and a scratch working directory.
+- Do not run `bundle config set`, `gem update --system`, `gem push`, `gem yank` or `gem owner` while testing.
+
+## Check your change
+
+- Run the related test file, then `bin/rubocop` and `bin/rake quality:check`.
+- Confirm that a regression test fails without the fix.
+- Do not weaken or delete a test to make it pass.
+- Never run two Bundler spec processes in one checkout. They share `tmp/`.
+
+## Keep the change small
+
+- Do not edit version numbers or `CHANGELOG.md`.
+- Do not edit files under `vendor/` by hand.
+- Edit the `.ronn` source of a man page, not the generated file.
+- Run `bin/rake update_manifest` after adding or removing a file that ships in the gem.
+- Match the comment density of the surrounding file.
+
+## Security
+
+Read `SECURITY.md` first. Never describe a suspected vulnerability in a public issue or pull request.
