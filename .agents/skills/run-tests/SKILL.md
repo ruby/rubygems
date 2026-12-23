@@ -51,14 +51,9 @@ ruby -I "$repo/lib" "$repo/exe/bundle" install
 
 ## Look at a line or a value
 
-`rdbg --batch` (debug 1.12.0 or later) prints values without editing the code and never waits for input.
+`rdbg --batch` prints values without editing the code and never waits for input. `doc/DEBUGGING.md` has the commands.
 
-```bash
-rdbg --batch --break 'Gem::Specification#activate if: name == "rake" do: bt 4' -- -I lib -e 'gem "rake"'
-rdbg --batch --catch 'Gem::MissingSpecError do: bt 5' -- -I lib -e 'gem "no-such-gem"'
-```
-
-- A misspelled method name only prints `(pending)` and exits 0. Check that the breakpoint was hit.
+- A misspelled method name only prints `(pending)` and exits 0.
 - It sees only the process it starts, not the child processes of `bin/rake test` or a Bundler spec.
 - It activates gems of its own, so do not use it to study activation or load time.
 
