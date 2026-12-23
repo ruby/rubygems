@@ -1,25 +1,26 @@
 # How to upgrade/downgrade RubyGems and Bundler:
 
+RubyGems and Bundler are released together. `gem update --system` also installs the matching version of Bundler.
+
 ## Upgrade Recipe
 
     $ gem update --system
 
-    $ gem install bundler
+To move a project to that version of Bundler, run this in the project:
+
     $ bundle update --bundler
 
 ## Downgrade Recipe
 
-    $ gem update --system 4.0.20
+    $ gem update --system <version>
+    $ bundle update --bundler=<version>
 
-    $ gem install bundler -v 4.0.20
-    $ bundle update --bundler=4.0.20
+RubyGems cannot be downgraded below the oldest version that supports your Ruby. The [available versions](https://rubygems.org/gems/rubygems-update/versions) are listed on RubyGems.org.
 
 ## Install a pre-release version
 
     $ gem update --system --pre
-
-    $ gem install bundler --pre
-    $ bundle update --bundler=4.0.0.beta1
+    $ bundle update --bundler=<version>
 
 ## Install from source
 
