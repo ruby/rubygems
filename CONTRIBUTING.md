@@ -37,7 +37,7 @@ For more information on contributing to the RubyGems ecosystem, see [guides.ruby
 
 ## First-Time Contributors
 
-We track [good first issues](https://github.com/ruby/rubygems/issues?q=is%3Aissue+is%3Aopen+label%3Abundler+label%3A%22good+first+issue%22) to help new contributors get started. Here are some great ways to begin:
+Issues labeled [good first issue](https://github.com/ruby/rubygems/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) or [help wanted](https://github.com/ruby/rubygems/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22) are open for anyone to work on. Here are some great ways to begin:
 
 - **Test prerelease versions**: Run `gem install bundler --pre` and report any issues
 - **Report bugs or suggest features**: [Open an issue](https://github.com/ruby/rubygems/issues/new?labels=Bundler&template=bundler-related-issue.md) (see [new features documentation](doc/NEW_FEATURES.md))

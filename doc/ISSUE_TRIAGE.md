@@ -23,7 +23,7 @@ When examining a ticket, consider these key questions:
 - Request complete output when needed (e.g., `gem env` for RubyGems issues, `bundle env` for Bundler issues).
 - Attempt to reproduce the issue in your environment; many bugs are version-specific.
 - If reproduction is difficult, incrementally match the reporter's setup (Ruby version, gem versions, environment variables, etc.).
-- Confirm the reporter is using the latest RubyGems or Bundler (`gem update` or `gem install bundler`).
+- Confirm the reporter is using the latest RubyGems or Bundler (`gem update --system` updates both).
 - Reproduce with the same operating system and the same commands as the report before you conclude that a bug is gone.
 - Include the commands you ran and their output with your conclusion.
 
@@ -40,7 +40,7 @@ Once you've reproduced and understand an issue, you can help fix it:
 1. **Discuss on the issue**: Coordinate with others to avoid duplicate work and gather feedback.
 2. **Follow the pull request guide**: See [PULL_REQUESTS.md](PULL_REQUESTS.md).
 3. **Write tests**: Commit changes with tests on a named branch in your fork.
-4. **Submit a pull request**: See [about pull requests](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/about-pull-requests).
+4. **Submit a pull request**: See [about pull requests](https://docs.github.com/en/pull-requests/reference/pull-requests).
 
 **Note on changelogs**: Do not manually update the changelog in your PR. Our release scripts generate changelogs from PR titles and labels.
 

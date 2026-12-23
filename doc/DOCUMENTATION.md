@@ -4,12 +4,13 @@ Code needs explanation, and sometimes those who know the code well have trouble 
 
 ## Where to contribute
 
-Documentation for RubyGems and Bundler is managed in two places:
+Documentation for RubyGems and Bundler is managed in three places:
 
 - **Guides and tutorials**: [RubyGems Guides](https://guides.rubygems.org/) — hosted in the [rubygems/guides](https://github.com/rubygems/guides) repository
 - **Bundler CLI man pages**: Built from `.ronn` files in `lib/bundler/man/` in this repository and published as the [Bundler command reference](https://guides.rubygems.org/command-reference/bundle/) on RubyGems Guides
+- **`gem` command help**: The `description`, `usage` and option texts in `lib/rubygems/commands/<command>_command.rb` in this repository, printed by `gem help <command>`
 
-All documentation other than Bundler command man pages — including guides, tutorials, and reference material for both RubyGems and Bundler — should be contributed to the [rubygems/guides](https://github.com/rubygems/guides) repository.
+All documentation other than man pages and command help — including guides, tutorials, and reference material for both RubyGems and Bundler — should be contributed to the [rubygems/guides](https://github.com/rubygems/guides) repository.
 
 ## Documentation Vision and Goals
 
