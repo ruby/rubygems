@@ -245,6 +245,9 @@ module Bundler
         "[REDACTED]"
       elsif is_userinfo(converted)
         redacted_userinfo(converted)
+      elsif is_host(key)
+        # Without a colon, the whole value is the token.
+        "[REDACTED]"
       else
         converted
       end
@@ -562,6 +565,13 @@ module Bundler
       key == "gem.push_key"
     end
 
+    # Broader than #credential_store_key?, because this one only decides what to
+    # hide. A host name without a dot looks the same as an unknown setting.
+    def is_host(key)
+      key = self.class.key_to_s(key)
+      CREDENTIAL_URL_KEY.match?(key) || key.include?(".")
+    end
+
     def is_userinfo(value)
       value.include?(":")
     end
@@ -776,7 +786,10 @@ module Bundler
       end
     end
 
-    URL_USERINFO = %r{\A[a-z][a-z0-9+.-]*://\K[^/?#]+(?=@)}i
+    # Credentials may hold an unescaped `/`, `?`, `#` or `@`, so match up to the
+    # last `@`. One that follows a `/` is taken as a path such as `/@scope/`,
+    # unless the text after the first colon cannot be a port.
+    URL_USERINFO = %r{\A[a-z][a-z0-9+.-]*://\K(?:.*[^/]|(?!\[)[^/?#:]*:(?!\d+[/?#]).*)(?=@)}im
 
     def redacted_userinfo(userinfo)
       username, pass = userinfo.split(":", 2)
