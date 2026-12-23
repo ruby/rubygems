@@ -26,7 +26,7 @@ ruby -I "$repo/lib" "$repo/exe/bundle" install
 ```
 
 - Without `-I`, Ruby loads its own copy of RubyGems and your change has no effect.
-- A command that reads an API key, such as `gem signin`, needs more. Set `HOME` to a scratch directory and unset `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_CACHE_HOME`, `XDG_STATE_HOME`, `GEM_HOST_API_KEY` and `RUBYGEMS_HOST`. Otherwise the real credentials can be used.
+- A command that reads an API key, such as `gem signin`, needs more. Set `HOME` to a scratch directory and unset `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_CACHE_HOME`, `XDG_STATE_HOME`, `GEM_HOST_API_KEY`, `RUBYGEMS_HOST`, `RUBYGEMS_CREDENTIAL_STORE` and `GEMRC`. Otherwise the real credentials can be used.
 - `bundler/inline` drops `BUNDLE_*` variables. Set `HOME` to a scratch directory, and write settings to `.bundle/config` there or in the working directory.
 - Use a separate scratch directory for each Ruby version.
 - Record `ruby -v`. Child processes must find the same `ruby` first on `PATH`.
@@ -39,7 +39,7 @@ ruby -I "$repo/lib" "$repo/exe/bundle" install
 | One RubyGems test | `bin/test-unit test/rubygems/test_deprecate.rb -n /test_default/` |
 | One Bundler spec file | `bin/rspec spec/commands/update_spec.rb` |
 | Several Bundler spec files | `bin/parallel_rspec spec/install` |
-| Style | `bin/rubocop` |
+| Style | `bin/rake rubocop` |
 | Repository checks | `bin/rake quality:check` |
 
 - Read the number of tests that ran, not only the exit status. `bin/rake test TESTOPTS=--name=/typo/` runs nothing and still exits 0.

@@ -50,7 +50,7 @@ For a security release, also obtain CVE numbers as needed from HackerOne or GitH
 
 1. Rehearse with `DRYRUN=1 bin/rake prepare_release[<version>]`. Nothing is pushed, but the local branches stay. Delete `release/<version>` and `cherry_pick_changelogs` before the real run, which otherwise stops with "Release branches already exist". For the first release of a minor or major version, also delete the new local stable branch.
 2. Run `bin/rake prepare_release[<version>]`. If a cherry-pick conflicts, it opens a shell where you resolve the conflict. It then bumps the versions, writes the changelog and opens the pull requests.
-3. Review the release pull request. To change it, check out `release/<version>`, commit and push. `bin/rake generate_changelog[<version>]` rebuilds the changelog section and discards manual edits to it, so edit the changelog by hand only after the last run.
+3. Review the release pull request. To change it, check out `release/<version>`, commit and push. `bin/rake generate_changelog[<version>]` rebuilds the changelog section and discards manual edits to it, so edit the changelog by hand only after the last run. For a 4.0.x release, edit the changelogs by hand instead. The task there uses the older label list of that branch and can add pull requests that were never backported.
 4. Merge the release pull request once CI passes.
 
 The pull requests depend on the version:

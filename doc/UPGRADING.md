@@ -15,6 +15,8 @@ To move a project to that version of Bundler, run this in the project:
     $ gem update --system <version>
     $ bundle update --bundler=<version>
 
+The two version numbers are the same from 4.0 on. RubyGems 3.x is paired with Bundler 2.x, so RubyGems 3.7.2 goes with Bundler 2.7.2.
+
 RubyGems cannot be downgraded below the oldest version that supports your Ruby. The [available versions](https://rubygems.org/gems/rubygems-update/versions) are listed on RubyGems.org.
 
 ## Install a pre-release version
