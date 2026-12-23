@@ -81,9 +81,9 @@ To run the `bundle` commands of the specs on the RubyGems shipped with your Ruby
 
     RGV=system bin/parallel_rspec
 
-You can also name a RubyGems tag. The specs themselves then run on that version too, so only a recent one works:
+You can also name a RubyGems tag. It must be a version that your Ruby and Bundler support, and `required_rubygems_version` in `bundler.gemspec` is the oldest one:
 
-    RGV=v4.1.4 bin/rspec spec/commands/version_spec.rb
+    RGV=v4.0.0 bin/parallel_rspec
 
 ## Code Style and Quality
 
