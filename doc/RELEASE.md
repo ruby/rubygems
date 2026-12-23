@@ -1,14 +1,8 @@
 # Release
 
+This document is for maintainers. It covers what goes into a release and how to publish one. How often we release is described in the [release policy](../README.md#release-policy), and which versions get fixes in [Policies](POLICIES.md#long-term-support).
+
 ## Release guidelines
-
-**tl;dr**: Majors about once per three or four years, minor releases about once per year, and both types require all features to be complete and fully documented, patches for any committed bugfix.
-
-Patch (bugfix) releases should generally be cut as soon as possible. A patch release for a single bugfix PR is totally okay.
-
-Minor (feature) releases can be cut anytime at least one new feature is ready, but don't have to be. Minor version releases must update their major version's man pages and docs website as needed, and should each have their own "What's new?" section.
-
-Major (breaking) version releases should be cut no more than once per three or four years, and must include a new section of the docs website dedicated to that major version. Ideally, major releases will happen after a Ruby version loses support in February or March, to help us stay in sync with Ruby versions supported by the Ruby core team.
 
 Breaking changes other than dropping support for old Ruby versions should be avoided whenever possible, but may be included in major releases. In general, breaking changes should include at least one major version (and one year elapsed) with a deprecation warning before the breaking change takes effect.
 
@@ -18,119 +12,88 @@ The experience of using RubyGems and Bundler should not include surprises. If us
 
 Changing existing behavior is also surprising. If reducing user surprise will result in a backwards-incompatible change, that change should include at least one major version of deprecation warning before the breaking change is made.
 
-## Release Process
-
-### Permissions
-
-You'll need the following environment variables set to release RubyGems and Bundler:
-
-* AWS_PROFILE: to be able to push RubyGems zip files to s3 so that they appear at RubyGems [download page]. This profile is provided by AWS SSO credentials that is managed by Ruby Central.
-
-* GITHUB_RELEASE_PAT: A [GitHub PAT] with repo permissions, in order to push GitHub releases and to use the GitHub API for changelog generation.
-
-[download page]: https://rubygems.org/pages/download
-[GitHub PAT]: https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/creating-a-personal-access-token
-
-### Recommendations for security releases
-
-*   Obtain CVE numbers as needed from HackerOne or GitHub.
-*   Agree on a release date with ruby-core, so patches can be backported to older Ruby versions as needed.
-*   Avoid releasing security updates on Fridays, so platform services don't have to work on weekends.
-*   Continue with the regular release process below.
-
-### Branching
-
-Bundler releases are synchronized with rubygems releases at the moment. That means that releases for both share the same stable branch, and they should generally happen together.
-
-The current conventional naming for stable branches is `x+1.y`, where `x.y` is the version of `bundler` that will be released. This is because `rubygems-x+1.y` will be released at the same time.
-
-For example, `rubygems-3.2.0` and `bundler-2.2.0` were both released from the `3.2` stable branch.
-
-Once a stable branch has been cut from `master`, changes for that minor release series are only made _intentionally_, via patch releases. That is to say, changes to `master` by default _won't_ make their way into the current stable branch, and development on `master` will be targeting the next minor or major release.
-
-There is a `bin/rake prepare_release[<target_rubygems_version>]` rake task that helps with creating a release. It takes a single argument, the _exact rubygems release_ being made (e.g.  `3.2.3` when releasing bundler `2.2.3`). This task checks out the appropriate stable branch (`3.2`, for example), grabs all merged but unreleased PRs from both bundler & rubygems from GitHub that are compatible with the target release level, and then cherry-picks those changes (and only those changes) to a new branch based off the stable branch. Then bumps the version in all version files, updates the changelog to include all backported changes and commits that change on top of the cherry-picks.
-
-Note that this task requires all user facing pull requests to be tagged with specific labels. See [Merging a PR](PULL_REQUESTS.md#merging-a-pr) for details.
-
-Also note that when this task cherry-picks, the strategy depends on how the PR was merged on GitHub. PRs merged with "Create a merge commit" are cherry-picked using `git cherry-pick -m 1 MERGE_COMMIT_SHA` against the merge commit. PRs merged with "Squash and merge" are cherry-picked directly against their single commit. PRs merged with "Rebase and merge" are cherry-picked as a range covering all of the rebased commits, so that none of them is silently dropped.
-
-After running the task, you'll have a release branch ready to be merged into the stable branch. You'll want to open a PR from this branch into the stable branch and provided CI is green, you can go ahead, merge the PR and run release tasks as specified below from the updated stable branch.
-
-### Automatic changelog and backport generation
-
-PR labels and titles are used to automatically generate changelogs for patch and minor releases.
-
-When releasing, a changelog generation script goes through all PRs that have never made it into a release, and selects only the ones with specific labels as detailed in the `.changelog.yml` file. Those particular PRs get backported to the stable branch and included in the release changelog. Labels of the same library must all map to the same section, because the release task refuses a PR whose labels for one library point at different changelog sections.
-
-RubyGems and Bundler share a single `CHANGELOG.md`. From 4.0.0 on, a release section groups its entries under a `### RubyGems` and a `### Bundler` heading, so a PR labelled for both libraries is listed under both. A library with no entries of its own gets no heading. A minor release leaves out the entries a library already carried in a lower release still listed in the file, and says so under that library's heading.
-
-The 4.0 release branch still keeps a separate `bundler/CHANGELOG.md`, and the release task cuts both changelogs there, so the reviewer of a 4.0.x release PR has to check both. `prepare_release` builds the changelog objects before it checks out the release branch, so even a 4.0.x release goes through master's tooling and master's `.changelog.yml`. Re-running `rake generate_changelog` from the release branch, as described under Release below, runs that branch's own tooling and configuration instead.
-
-If PRs don't have a proper label, they won't be backported to patch releases.
-
-If you want a PR to be backported to a patch level release, but don't want to include it in the changelog, you can use the special `rubygems: skip changelog` and `bundler: skip changelog` labels. For example, this is useful when backporting a PR generates conflicts that are solved by backporting another PR with no user visible changes. You can use these special labels to also backport the other PR and not get any conflicts.
-
 ### Breaking changes
 
 Bundler cares a lot about preserving compatibility. As a result, changes that break backwards compatibility should (whenever this is possible) include a feature release that is backwards compatible, and issue warnings for all options and behaviors that will change.
 
 We only release major breaking changes when incrementing the _major_ version of Bundler and RubyGems. However, experience shows that almost every single part of Bundler and RubyGems is depended on by someone in ways hard to anticipate. So if we were strict about breaking changes we'd need to hold on from making progress a lot, or continuously increment the major version, emptying "really major" versions from their meaning. Because of this, we also may release "small" breaking changes in minor releases. "Small" here means that we expect them to affect only very few users in rare cases.
 
-### Steps for patch releases
+## Branches
 
-#### Preparation
+Since 4.0, RubyGems and Bundler share a version number and are released together from the same stable branch. The branch is named after the minor version, so 4.1.0 and every 4.1.x release come from `4.1`.
 
-*   Confirm all PRs that you want backported are properly tagged with `rubygems: <type>` or `bundler: <type>` labels at GitHub.
-*   Confirm to set `AWS_PROFILE` and `GITHUB_RELEASE_PAT` environment variables.
+Changes on `master` do not reach a stable branch by themselves. They get there only through a patch release.
 
-#### Release
+## Labels, changelog and backports
 
-*   Run `DRYRUN=1 bin/rake prepare_release[<target_rubygems_version>]` to verify that everything is working as expected. The dry run still creates the `release/<target_rubygems_version>` and `cherry_pick_changelogs` branches locally, so delete them with `git branch -D release/<target_rubygems_version> cherry_pick_changelogs` before the real run, which otherwise stops with "Release branches already exist". A prerelease never creates `cherry_pick_changelogs`, and a run that found nothing to open a changelog pull request for deletes it on its own, so the error about that branch missing can be ignored.
-*   Run `bin/rake prepare_release[<target_rubygems_version>]`, this will:
-    *  Create a PR to the stable branch with the backports included in the release.
-    *  Generate the changelog and version bumps. It will also create a PR that adds the release section to the changelog on master.
-*   If you need to make any manual changes, do so in the release PR created above and re-run `rake generate_changelog[<target_rubygems_version>]` to update the changelog and run `git rebase -i` as needed. `prepare_release` leaves you on the branch you started from, so run `git checkout release/<target_rubygems_version>` before the re-run. Re-running rebuilds that version section from the pull requests and discards manual edits to it, so hand edits to the changelog belong after the last re-run. Finally, force push the release PR branch.
-*   Once CI passes, merge the release PR, switch to the stable branch and pull the PR just merged.
-*   Release `rubygems` with `bin/rake release`.
-*   Release `bundler` with `bin/rake bundler:release`.
+The release tasks read pull request titles and labels to choose what to backport and to write `CHANGELOG.md`. [Merging a PR](PULL_REQUESTS.md#merging-a-pr) lists the labels. `.changelog.yml` decides what each one does:
 
-#### Post-release
+- `patch_level_labels` are backported to the latest stable branch.
+- `old_stable_labels` are backported to the branch named in `old_stable_branch` and to older ones. A pull request labeled `skip old stable` is left out there.
 
-* Merge the changelog PR created above into master. `prepare_release` skips that pull request when master already contains an identical section, and says so on its output.
+A pull request without one of these labels is not backported.
 
-### Steps for minor and major releases
+A release section groups its entries under a `### RubyGems` and a `### Bundler` heading. The 4.0 branch still keeps a separate `bundler/CHANGELOG.md`, so the reviewer of a 4.0.x release has to check both files.
 
-#### Preparation
+`prepare_release` uses the tooling and the `.changelog.yml` of the branch you start it from. Start it from an up-to-date `master`, even for an older stable branch.
 
-*   Confirm all PRs that you want listed in changelogs are properly tagged with `rubygems: <type>` or `bundler: <type>` labels at GitHub.
-*   Confirm to set `AWS_PROFILE` and `GITHUB_RELEASE_PAT` environment variables.
+## Before you start
 
-#### Release
+- Set `GITHUB_RELEASE_PAT` to a [GitHub personal access token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens) with repo permissions. The tasks use it to read and open pull requests.
+- Get access to the AWS profile managed by Ruby Central. Only the upload to S3 needs it.
+- Make sure that a reviewer of the `rubygems-release` environment on GitHub is available. Publishing waits for their approval.
+- Check that every pull request you want in the release has the right labels.
 
-*   Run `DRYRUN=1 rake prepare_release[4.0.0.beta3]` to verify that everything is working as expected. It leaves the `release/4.0.0.beta3` branch behind, so delete it before the real run, which otherwise stops with "Release branches already exist".
-*   Run `rake prepare_release[4.0.0.beta3]`, this will:
-    * Create the release branch like `release/4.0.0.beta3`.
-    * Bump up version number at `lib/rubygems.rb` and `lib/bundler/version.rb`.
-    * Run `rake version:update_locked_bundler`.
-    * Run `rake generate_changelog[4.0.0.beta3]`.
-    * Push the release branch and open a PR to the stable or master branch
-*   Run `DRYRUN=1 rake release` to verify that everything is working as expected. And confirm to CI passes on the release PR.
-*   Release `rubygems` with `bin/rake release`, this will:
-    * Run `rake check_deprecations` and package `rubygems-update` gem.
-    * Tag the release like `v4.0.0.beta3` and push the tag to GitHub.
-    * Push `rubygems-update-4.0.0.beta3` to RubyGems.org.
-    * Upload RubyGems tgz and zip files to s3 and create a single GitHub release covering both RubyGems and Bundler.
-    * Update the guides website and blog posts of rubygems.org. The guides are only updated for a final release.
-*   Release `bundler` with `bin/rake bundler:release`.
-    * Package `bundler` gem and run `rake man:check`.
-    * Push `bundler-4.0.0.beta3` to RubyGems.org. No separate tag or GitHub release is created for Bundler.
+For a security release, also obtain CVE numbers as needed from HackerOne or GitHub, agree on a date with ruby-core so that patches can be backported to older Ruby versions, and avoid Fridays.
 
-#### Post-release
+## Prepare the release
 
-*   Merge the changelog PR created above into master. That PR is only created for a final release, because a prerelease adds its changelog section to master through the release PR itself. It is also skipped when master already contains an identical section.
+1. Rehearse with `DRYRUN=1 bin/rake prepare_release[<version>]`. Nothing is pushed, but the local branches stay. Delete `release/<version>` and `cherry_pick_changelogs` before the real run, which otherwise stops with "Release branches already exist". For the first release of a minor or major version, also delete the new local stable branch.
+2. Run `bin/rake prepare_release[<version>]`. If a cherry-pick conflicts, it opens a shell where you resolve the conflict. It then bumps the versions, writes the changelog and opens the pull requests.
+3. Review the release pull request. To change it, check out `release/<version>`, commit and push. `bin/rake generate_changelog[<version>]` rebuilds the changelog section and discards manual edits to it, so edit the changelog by hand only after the last run.
+4. Merge the release pull request once CI passes.
 
-The following changes are needed to prepare for the next development cycle:
+The pull requests depend on the version:
 
-*   Replace version numbers with the next ".dev" version.
-*   Run `rake version:update_locked_bundler`, and push that change to the master PR.
-*   Once CI passes, merge the release PR, switch to  the stable branch and pull the PR just merged.
+| Version | Release pull request | Changelog pull request to `master` |
+| --- | --- | --- |
+| Patch, such as 4.1.5 | To the stable branch, with the backports | Yes, unless `master` already has the same section |
+| Minor or major, such as 4.2.0 | To a new stable branch cut from `master` | Yes, unless `master` already has the same section |
+| Prerelease, such as 4.2.0.beta1 | To `master` | No, because the release pull request has the changelog |
+
+## Publish the release
+
+Pushing a `v*` tag starts `.github/workflows/release.yml`, which publishes both gems. Do not run `bin/rake release` or `bin/rake bundler:release`. They push the gems from your machine.
+
+1. Tag the merge commit of the release pull request, not the tip of the branch, and push the tag.
+
+   ```bash
+   git fetch origin
+   git tag v<version> <merge commit>
+   git push origin v<version>
+   ```
+
+2. Approve the `publish` job. It pushes `rubygems-update` and `bundler` to RubyGems.org with trusted publishing. The workflow then creates one GitHub release for both.
+3. Approve the jobs that follow. They draft the announcement in [rubygems/blog](https://github.com/rubygems/blog) and, for a final release on the latest stable branch, update the guides.
+4. Upload the packages of the GitHub release to S3, so that they appear on the [download page](https://rubygems.org/pages/download).
+
+   ```bash
+   git checkout v<version>
+   gh release download v<version> -R ruby/rubygems -D pkg -p '*.tgz' -p '*.zip'
+   bin/rake install_release_dependencies
+   AWS_PROFILE=<profile> bin/rake upload_to_s3
+   ```
+
+5. Merge the announcement, and then the changelog pull request.
+
+If a job fails, rerun it from GitHub Actions. The `publish` job skips a gem that is already on RubyGems.org, but the `github_release` job fails if the release already exists. To check only the build, start the workflow manually. A manual run does not publish.
+
+## Start the next development cycle
+
+After the first release of a minor or major version, open a pull request to `master`:
+
+1. Set the version in `lib/rubygems.rb` and `lib/bundler/version.rb` to the next `.dev` version.
+2. Run `bin/rake version:update_locked_bundler`.
+3. Move `old_stable_branch` in `.changelog.yml` to the previous stable branch.
+
+After a prerelease, do the first two steps.
