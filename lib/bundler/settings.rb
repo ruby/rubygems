@@ -233,6 +233,10 @@ module Bundler
     end
 
     def printable_value(value, key)
+      # A config file edited by hand can hold a YAML array or boolean here,
+      # which the conversion does not expect.
+      return value if (is_array(key) || is_num(key)) && !value.is_a?(String)
+
       converted = converted_value(value, key)
       return converted unless converted.is_a?(String)
 
@@ -792,7 +796,8 @@ module Bundler
     URL_USERINFO = %r{\A[a-z][a-z0-9+.-]*://\K(?:.*[^/]|(?!\[)[^/?#:]*:(?!\d+[/?#]).*)(?=@)}im
 
     def redacted_userinfo(userinfo)
-      username, pass = userinfo.split(":", 2)
+      # Split bytewise, because the value may not be valid UTF-8.
+      username, pass = userinfo.b.split(":", 2)
 
       # Without a password, the username is the token.
       return "[REDACTED]" if pass.nil? || pass.empty?
@@ -803,7 +808,7 @@ module Bundler
         pass = "[REDACTED]"
       end
 
-      [username, pass].join(":")
+      [username, pass].join(":").force_encoding(userinfo.encoding)
     end
 
     def global_config_file

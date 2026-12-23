@@ -572,6 +572,34 @@ E
       expect(out).to eq "Your application has set gems.myserver.com to \"user:[REDACTED]\". This will override the global value you are currently setting"
     end
 
+    it "set reports existing credentials that are not valid UTF-8" do
+      bundle "config set --global gems.myserver.com user:new", env: { "BUNDLE_GEMS__MYSERVER__COM" => "user:p\xE9ss" }
+      expect(out).to eq "You have a bundler environment variable for gems.myserver.com set to \"user:[REDACTED]\". This will take precedence over the global value you are setting"
+      expect(home(".bundle/config").read).to include("user:new")
+    end
+
+    it "set replaces existing values stored as a YAML array" do
+      create_file bundled_app(".bundle/config"), <<~YAML
+        ---
+        BUNDLE_WITH: []
+        BUNDLE_WITHOUT:
+          - dev
+          - prod
+      YAML
+
+      bundle "config set --local with test"
+      expect(out).to eq "You are replacing the current local value of with, which is currently []"
+
+      bundle "config set --local without doc"
+      expect(out).to eq "You are replacing the current local value of without, which is currently [\"dev\", \"prod\"]"
+
+      expect(bundled_app(".bundle/config").read).to eq <<~YAML
+        ---
+        BUNDLE_WITH: test
+        BUNDLE_WITHOUT: doc
+      YAML
+    end
+
     it "unset" do
       bundle "config unset foo"
       expect(out).to eq ""
