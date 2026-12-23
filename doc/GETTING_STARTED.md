@@ -2,7 +2,7 @@
 
 ## Prerequisites and Setup
 
-[Fork the ruby/rubygems repo](https://github.com/ruby/rubygems) and clone the fork onto your machine. ([Follow this tutorial](https://help.github.com/articles/fork-a-repo/) for instructions on forking a repo.)
+[Fork the ruby/rubygems repo](https://github.com/ruby/rubygems) and clone the fork onto your machine. ([Follow this tutorial](https://docs.github.com/en/pull-requests/how-tos/work-with-forks/fork-a-repo) for instructions on forking a repo.)
 
 This repository does not have a root `Gemfile`. Development dependencies are managed through purpose-specific gem files in `tool/bundler/` (e.g., `test_gems.rb`, `rubocop_gems.rb`). Use the following rake task instead of `bundle install`:
 
@@ -77,21 +77,22 @@ Bundler's test suite runs against the RubyGems version selected by the `RGV` env
 
     bin/parallel_rspec
 
-You can also test against specific RubyGems versions:
-
-    RGV=v3.2.33 bin/parallel_rspec
-
-Or against the RubyGems copy shipped with your Ruby, as the system-rubygems-bundler CI job does:
+To run the `bundle` commands of the specs on the RubyGems shipped with your Ruby, as the system-rubygems-bundler CI job does:
 
     RGV=system bin/parallel_rspec
 
-It's recommended to set this variable permanently using [direnv](https://direnv.net) for consistent development.
+You can also name a RubyGems tag. The specs themselves then run on that version too, so only a recent one works:
+
+    RGV=v4.1.4 bin/rspec spec/commands/version_spec.rb
 
 ## Code Style and Quality
 
-Check code style compliance:
+Check code style and the repository's own rules:
 
     bin/rake rubocop
+    bin/rake quality:check
+
+`bin/rake rubocop` installs the lint gems and checks every file. After that, `bin/rubocop <file>` checks a single file.
 
 Optionally configure git hooks to check this before every commit:
 
@@ -114,7 +115,6 @@ See [this tutorial](https://www.moncefbelyamani.com/create-aliases-in-bash-profi
 Add this to your [PowerShell profile](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_profiles?view=powershell-7.4) (use `vim $profile` on the command line if you have `vim` installed):
 
 ```powershell
-$Env:RUBYOPT="-rdebug"
 function dbundle
 {
 	& "ruby.exe" E:\[repo root]\bin\bundle $args
@@ -127,8 +127,8 @@ For a better command line experience on Windows, consider using [Windows Termina
 
 Please sign your commits. Although not required to contribute, it ensures that code you submit wasn't altered during transfer and proves it came from you.
 
-See [Git commit signing documentation](https://git-scm.com/book/en/v2/Git-Tools-Signing-Your-Work) or [GitHub's guide](https://help.github.com/en/articles/signing-commits) for details on generating signatures and automatically signing your commits.
+See [Git commit signing documentation](https://git-scm.com/book/en/v2/Git-Tools-Signing-Your-Work) or [GitHub's guide](https://docs.github.com/en/authentication/managing-commit-signature-verification/signing-commits) for details on generating signatures and automatically signing your commits.
 
-### Debugging
+## Debugging
 
 See [DEBUGGING.md](DEBUGGING.md) for debugging tips and techniques.
