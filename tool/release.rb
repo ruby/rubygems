@@ -235,14 +235,14 @@ class Release
       # A half-written changelog would follow the checkout onto the initial
       # branch and trip the clean tree check on the next run.
       system("git", "checkout", "--", ".")
-      system("git", "checkout", initial_branch)
+      system("git", "checkout", "--ignore-other-worktrees", initial_branch)
       raise
     end
 
     # Leaves the operator where they started, and off the branches the cleanup
     # documented in doc/RELEASE.md deletes, since git refuses to delete the
     # branch that is checked out.
-    system("git", "checkout", initial_branch, exception: true)
+    system("git", "checkout", "--ignore-other-worktrees", initial_branch, exception: true)
 
     # An unused branch left behind here would block the next run in `check_git_state!`.
     system("git", "branch", "-D", "cherry_pick_changelogs", exception: true) if changelog_branch_empty
@@ -298,7 +298,7 @@ class Release
   end
 
   def create_if_not_exist_and_switch_to(branch, from:)
-    system("git", "checkout", branch, exception: true, err: IO::NULL)
+    system("git", "checkout", "--ignore-other-worktrees", branch, exception: true, err: IO::NULL)
   rescue StandardError
     system("git", "checkout", "-b", branch, from, exception: true)
   end
