@@ -1,22 +1,11 @@
-<!--
-Thanks so much for the contribution!
+<!-- Keep it short. The diff already shows what changed. -->
 
-To make reviewing this PR a bit easier, please fill out answers to the following questions.
--->
+## What is the problem?
 
-## What was the end-user or developer problem that led to this PR?
+<!-- What goes wrong, for whom, and how to reproduce it. Link the issue. -->
 
-<!-- Write a clear and complete description of the problem -->
+## How does this fix it?
 
-## What is your fix for the problem, implemented in this PR?
+<!-- The cause, and why you chose this fix over the alternatives. -->
 
-<!-- Explain the fix being implemented. Include any diagnosis you run to
-determine the cause of the issue and your conclusions. If you considered other
-alternatives, explain why you end up choosing the current implementation -->
-
-## Make sure the following tasks are checked
-
-- [ ] Describe the problem / feature
-- [ ] Write [tests](https://github.com/ruby/rubygems/blob/master/doc/PULL_REQUESTS.md#tests) for features and bug fixes
-- [ ] Write code to solve the problem
-- [ ] Make sure you follow the [current code style](https://github.com/ruby/rubygems/blob/master/doc/PULL_REQUESTS.md#code-formatting) and [write meaningful commit messages without tags](https://github.com/ruby/rubygems/blob/master/doc/PULL_REQUESTS.md#commit-messages)
+<!-- Tests, code style and commit messages: https://github.com/ruby/rubygems/blob/master/doc/PULL_REQUESTS.md -->
