@@ -46,6 +46,17 @@ In Gemfile:
 
         expect(default_bundle_path("cache", "a-1.0.gem")).not_to exist
       end
+
+      it "reports which gem failed instead of asking for a bug report" do
+        install_gemfile <<-G, raise_on_error: false
+          source "https://gem.repo4"
+          gem "a"
+        G
+
+        expect(err).to include("Gem::Package::FormatError: package metadata is missing in #{default_bundle_path("cache", "a-1.0.gem")}")
+        expect(err).to include("An error occurred while installing a (1.0), and Bundler cannot continue.")
+        expect(err).not_to include("ERROR REPORT TEMPLATE")
+      end
     end
   end
 
