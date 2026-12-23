@@ -1,5 +1,17 @@
 # Changelog
 
+## 4.0.26 / 2026-12-23
+
+### Bug fixes:
+
+* Redact mirror URLs that are not valid UTF-8. Pull request [#10253](https://github.com/ruby/rubygems/pull/10253) by Hiroshi SHIBATA
+* Redact credentials in mirror URLs when displaying settings. Pull request [#10246](https://github.com/ruby/rubygems/pull/10246) by Hiroshi SHIBATA
+* Suggest a `<value>` placeholder in the bundle config deprecation warning. Pull request [#10241](https://github.com/ruby/rubygems/pull/10241) by Hiroshi SHIBATA
+
+### Security:
+
+* Compare all sources when replacing a registered checksum. Pull request [#10265](https://github.com/ruby/rubygems/pull/10265) by Hiroshi SHIBATA
+
 ## 4.0.25 / 2026-11-25
 
 ### Bug fixes:

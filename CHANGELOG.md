@@ -1,5 +1,16 @@
 # Changelog
 
+## 4.0.26 / 2026-12-23
+
+### Bug fixes:
+
+* Find an API key that a plugin added with a trailing slash. Pull request [#10255](https://github.com/ruby/rubygems/pull/10255) by Hiroshi SHIBATA
+* Exit with 1 when `gem unpack` rejects a file name. Pull request [#10252](https://github.com/ruby/rubygems/pull/10252) by Hiroshi SHIBATA
+* Use limit_read in Gem::Package.raw_spec. Pull request [#10243](https://github.com/ruby/rubygems/pull/10243) by Hiroshi SHIBATA
+* Check the symlink parent right before creating the symlink. Pull request [#10242](https://github.com/ruby/rubygems/pull/10242) by Hiroshi SHIBATA
+* Unpack a local gem into a directory named after its file. Pull request [#10240](https://github.com/ruby/rubygems/pull/10240) by Hiroshi SHIBATA
+* Find the API key of a host written with a trailing slash. Pull request [#10247](https://github.com/ruby/rubygems/pull/10247) by Hiroshi SHIBATA
+
 ## 4.0.25 / 2026-11-25
 
 ### Bug fixes:
