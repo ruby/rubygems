@@ -13,7 +13,9 @@ Read "Your Responsibility as a Contributor" in `CONTRIBUTING.md`. Unless the use
 
 ## Check your change
 
-- Run the related test file, then `bin/rake lint`. It runs the linters of CI and lists the ones that failed at the end.
+- Run the related test file.
+- Run `bin/rubocop` once on the Ruby files you changed when the change is finished, not before every commit. `bin/rake rubocop:setup` installs it.
+- Run `bin/rake lint` before you open a pull request. It runs the linters of CI and lists the ones that failed at the end.
 - Confirm that a regression test fails without the fix.
 - Do not weaken or delete a test to make it pass.
 - Never run two Bundler spec processes in one checkout. They share `tmp/`.

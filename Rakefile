@@ -60,11 +60,6 @@ task :update_rspec_deps do |_, _args|
   Spec::Rubygems.dev_bundle "lock", "--update", "rspec-core", "rspec-expectations", "rspec-mocks", gemfile: "tool/bundler/standard_gems.rb"
 end
 
-desc "Setup git hooks"
-task :git_hooks do
-  sh "git config core.hooksPath .githooks"
-end
-
 task :check_test_files do
   if ENV["TEST"] && FileList[ENV["TEST"].split(",")].empty?
     abort "No test files match TEST=#{ENV["TEST"]}"

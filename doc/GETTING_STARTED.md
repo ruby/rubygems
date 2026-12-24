@@ -95,10 +95,6 @@ This runs the linters of CI one after another and lists the ones that failed at 
 
 `bin/rake rubocop` installs the lint gems and checks every file. After that, `bin/rubocop <file>` checks a single file.
 
-Optionally configure git hooks to check this before every commit:
-
-    bin/rake git_hooks
-
 ## Shell Aliases (Optional)
 
 Set up a shell alias to run Bundler from your clone for convenience.
