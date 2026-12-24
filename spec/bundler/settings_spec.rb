@@ -24,6 +24,36 @@ RSpec.describe Bundler::Settings do
     end
   end
 
+  it "keeps the config file when the new settings cannot be dumped" do
+    settings.set_local("jobs", "2")
+    config = bundled_app("config")
+    allow(Bundler::SharedHelpers).to receive(:dump_yaml).and_raise(Encoding::CompatibilityError)
+
+    expect { settings.set_local("retry", "3") }.to raise_error(Encoding::CompatibilityError)
+    expect(config.read).to include("BUNDLE_JOBS")
+  end
+
+  it "round-trips values when RubyGems replaces the serializer" do
+    require "rubygems/yaml_serializer"
+    # What RubyGems < 4.1 does when it reads a gemrc.
+    allow(Gem::YAMLSerializer).to receive(:load).and_raise("replaced")
+    allow(Gem::YAMLSerializer).to receive(:dump).and_raise("replaced")
+
+    settings.set_local("build.foo", "--with-a\n--with-b")
+    settings.set_local("mirror.http://[::1]:8080/", "http://[::1]:9292/")
+    described_class.new(bundled_app).set_local("jobs", "2")
+
+    reloaded = described_class.new(bundled_app)
+    expect(reloaded["build.foo"]).to eq("--with-a\n--with-b")
+    expect(reloaded.mirror_for("http://[::1]:8080/").to_s).to eq("http://[::1]:9292/")
+  end
+
+  it "matches the valid group names in a list with an invalid one without a UTF-8 locale" do
+    settings.temporary(without: "テスト:invalid\xE9".b) do
+      expect(settings[:without]).to eq([:テスト, :"invalid\uFFFD"])
+    end
+  end
+
   describe "load_config" do
     let(:hash) do
       {
