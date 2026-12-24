@@ -27,7 +27,7 @@ ruby -I "$repo/lib" "$repo/exe/bundle" install
 
 - Without `-I`, Ruby loads its own copy of RubyGems and your change has no effect.
 - A command that reads an API key, such as `gem signin`, needs more. Set `HOME` to a scratch directory and unset `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_CACHE_HOME`, `XDG_STATE_HOME`, `GEM_HOST_API_KEY`, `RUBYGEMS_HOST`, `RUBYGEMS_CREDENTIAL_STORE` and `GEMRC`. Otherwise the real credentials can be used.
-- `bundler/inline` drops `BUNDLE_*` variables. Set `HOME` to a scratch directory, and write settings to `.bundle/config` there or in the working directory.
+- `bundler/inline` drops `BUNDLE_*` variables other than `BUNDLE_COOLDOWN` and the `BUNDLE_USER_HOME`, `BUNDLE_USER_CACHE`, `BUNDLE_USER_CONFIG` and `BUNDLE_USER_PLUGIN` locations. For other settings, unset `BUNDLE_USER_CONFIG` and `BUNDLE_USER_HOME`, set `HOME` to a scratch directory, and write settings to `.bundle/config` there or in the working directory.
 - Use a separate scratch directory for each Ruby version.
 - Record `ruby -v`. Child processes must find the same `ruby` first on `PATH`.
 
