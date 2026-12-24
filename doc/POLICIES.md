@@ -93,6 +93,10 @@ avoid breaking things, and we may even intentionally introduce this kind of
 cases. So be aware when using internals and ideally get in touch with us
 before doing so, so that we can help find the right APIs.
 
+### Defaults over settings
+
+We prefer improving a default over adding a setting, because a better default helps every user.
+
 ## Discussing large changes
 
 Large changes often benefit from being written out more completely, read by others, and discussed. [GitHub Discussions](https://github.com/ruby/rubygems/discussions) is the preferred place for that to happen.

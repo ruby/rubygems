@@ -14,16 +14,18 @@ Make sure the code formatting and styling adheres to the guidelines. We use Rubo
 
 ## Tests
 
-Prior to submitting your PR, please run the test suite:
+Run the tests for the library you changed. [Getting Started](GETTING_STARTED.md#running-tests) has the commands for the whole suites.
 
-      $ bin/parallel_rspec
+For RubyGems, run the test file of the class you changed:
 
-If you are unable to run the entire test suite, please run the unit test suite and at least the integration specs related to the command or domain of Bundler that your code changes relate to.
+      $ bin/test-unit test/rubygems/test_gem_commands_update_command.rb
 
-Ex. For a pull request that changes something with `bundle update`, you might run:
+For Bundler, run the unit specs and the specs of the related command. For a pull request that changes something with `bundle update`, you might run:
 
       $ bin/rspec spec/bundler
       $ bin/rspec spec/commands/update_spec.rb
+
+A bug fix needs a test that fails without the fix. CI runs both suites on every supported platform.
 
 ## Commit messages
 
@@ -33,16 +35,14 @@ Please ensure that the commit messages included in the pull request __do not__ h
 
 If you want to use these mechanisms, please instead include them in the pull request description. This prevents multiple notifications or references being created on commit rebases or pull request/branch force pushes.
 
-Additionally, do not use `[ci skip]` or `[skip ci]` mechanisms in your pull request titles/descriptions or commit messages. Every potential commit and pull request should run through Bundler's CI system. This applies to all changes/commits (ex. even a change to just documentation or the removal of a comment).
+Additionally, do not use `[ci skip]` or `[skip ci]` mechanisms in your pull request titles/descriptions or commit messages. Every potential commit and pull request should run through CI. This applies to all changes/commits (ex. even a change to just documentation or the removal of a comment).
 
 ## Merging a PR
 
-Bundler requires all CI status checks to pass before a PR can me merged. So make
-sure that's the case before merging.
+This section is for maintainers. All CI status checks must pass before a PR can be merged.
 
-Also, bundler manages the changelog automatically using information from merged
-PRs. So, if a PR has user visible changes that should be included in a future
-release, make sure the following information is accurate:
+The changelog is generated from merged PRs. So, if a PR has user visible changes that
+should be included in a future release, make sure the following information is accurate:
 
 * The PR has a good descriptive title. That will be the wording for the
   corresponding changelog entry.
@@ -79,7 +79,11 @@ release, make sure the following information is accurate:
   "bundler: skip changelog" label to it so that our release scripts know about
   that.
 
+  To keep a PR out of the releases of older stable branches, apply the "skip old
+  stable" label. See [Release](RELEASE.md#labels-changelog-and-backports) for how
+  labels select backports.
+
 Finally, don't forget to review the changes in detail. Make sure you try them
 locally if they are not trivial and make sure you request changes and ask as
-many questions as needed until you are convinced that including the changes into
-bundler is a strict improvement and will not make things regress in any way.
+many questions as needed until you are convinced that including the changes is
+a strict improvement and will not make things regress in any way.

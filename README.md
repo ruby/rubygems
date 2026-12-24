@@ -49,7 +49,7 @@ For more information about how to use Bundler, see the guides at [guides.rubygem
 
 ## Requirements
 
-* RubyGems supports Ruby 3.0 or later.
+* RubyGems supports Ruby 3.2 or later.
 
 ## Installation
 
@@ -100,7 +100,7 @@ The release policy is somewhat similar to the release policy of Ruby itself:
 
 ## Documentation
 
-RubyGems uses [rdoc](https://github.com/rdoc/rdoc) for documentation. A compiled set of the docs
+RubyGems uses [rdoc](https://github.com/ruby/rdoc) for documentation. A compiled set of the docs
 can be viewed online at [docs.ruby-lang.org](https://docs.ruby-lang.org/en/master/Gem.html).
 
 RubyGems also provides a comprehensive set of guides which covers numerous topics such as
