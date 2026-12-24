@@ -41,13 +41,14 @@ ruby -I "$repo/lib" "$repo/exe/bundle" install
 | Several Bundler spec files | `bin/parallel_rspec spec/install` |
 | Style | `bin/rake rubocop` |
 | Repository checks | `bin/rake quality:check` |
+| All linters of CI | `bin/rake lint` |
 
 - Read the number of tests that ran, not only the exit status. `bin/rake test TESTOPTS=--name=/typo/` runs nothing and still exits 0.
 - `bin/rake test TEST=<file>` takes one path or one glob. Write `TESTOPTS=--name=/pattern/`, because `-n /pattern/` is split at the space.
 - RSpec ignores the exclusion filters when you pass `-e`. An example tagged `rubygems:` or `realworld:` then runs even where it should be skipped.
 - Before starting a Bundler spec, make sure that no other spec process uses this checkout. Do not edit `lib/` or `spec/` while one runs, because each example loads `lib/` again in child processes.
 - Run the related file first and a wider set once at the end.
-- CI also runs `codespell`, which checks strings in tests.
+- `codespell`, which `bin/rake lint` runs, also checks strings in tests.
 
 ## Look at a line or a value
 

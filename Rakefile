@@ -220,6 +220,51 @@ end
 
 task rubocop: %w[rubocop:setup rubocop:run]
 
+namespace :lint do
+  lock = ".github/workflows/lint/pylock.toml"
+  venv = "tmp/lint"
+  installed = "#{venv}/installed"
+
+  file installed => lock do
+    sh("uv", "--version") do |ok, _|
+      raise "uv is needed to install the Python linters. See https://docs.astral.sh/uv/" unless ok
+    end
+
+    rm_rf venv
+    sh "uv", "venv", "--python", "3.13", venv
+    sh "uv", "pip", "install", "--python", venv, "-r", lock
+    touch installed
+  end
+
+  { "codespell" => [], "yamllint" => %w[.], "zizmor" => %w[.] }.each do |name, args|
+    desc "Run #{name} with the version used in CI"
+    task name => installed do
+      sh File.join(venv, Gem.win_platform? ? "Scripts" : "bin", name), *args
+    end
+  end
+
+  desc "Run the Markdown linter"
+  task markdown: "rubocop:setup" do
+    sh "bin/mdl", "-g", ".", "-r", "MD001,MD025"
+  end
+end
+
+desc "Run the linters that CI runs, and list the ones that failed at the end"
+task :lint do
+  linters = %w[lint:codespell lint:yamllint lint:zizmor rubocop check_deprecations lint:markdown quality:check docs]
+
+  failed = linters.reject do |name|
+    puts "==> bin/rake #{name}"
+    Rake::Task[name].invoke
+    true
+  rescue StandardError => e
+    warn e.message
+    false
+  end
+
+  abort "Failed linters: #{failed.join(", ")}" if failed.any?
+end
+
 # --------------------------------------------------------------------
 # Creating a release
 
