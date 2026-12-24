@@ -31,7 +31,7 @@ When examining a ticket, consider these key questions:
 
 - **Cannot reproduce**: Comment with what you tried; the bug may already be fixed.
 - **User feedback needed**: Apply the "status: feedback required" label to mark stale issues.
-- **Successfully reproduced**: You're ready to fix or assign it. :)
+- **Successfully reproduced**: Comment with the versions and steps you used, so that a maintainer can confirm the issue.
 
 ## Fixing a triaged issue
 
@@ -85,7 +85,7 @@ Indicate the state of an issue or pull request:
 
 - **triage**: Needs maintainer review and labeling.
 - **confirmed**: Accepted as valid; not yet ready for work.
-- **ready**: Open for collaboration with a described approach.
+- **ready**: The approach is described and work can start.
 - **working**: Assigned and in progress.
 - **feedback required**: Blocked waiting on reporter information.
 - **blocked / backlog**: Paused due to external dependency or decision.

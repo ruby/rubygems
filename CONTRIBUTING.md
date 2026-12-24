@@ -51,9 +51,8 @@ Here are some great ways to begin:
 - **Report bugs or suggest features**: [Open an issue](https://github.com/ruby/rubygems/issues/new?labels=Bundler&template=bundler-related-issue.md) (see [new features documentation](doc/NEW_FEATURES.md))
 - **Improve documentation**: Contribute to the [guides](https://guides.rubygems.org/) or [man pages](https://guides.rubygems.org/command-reference/bundle/)
 - **Triage issues**: [Check issue completeness](doc/ISSUE_TRIAGE.md) and help close incomplete reports
-- **Write tests**: Add failing tests for [reported bugs](https://github.com/ruby/rubygems/issues) or backfill missing test coverage
+- **Write tests**: Backfill missing test coverage
 - **Review pull requests**: Provide feedback on [pull requests](https://github.com/ruby/rubygems/pulls)
-- **Improve code**: No patch is too small—fix typos, improve code clarity, or clean up whitespace
 - **Contribute features**: See [adding new features](doc/NEW_FEATURES.md)
 
 ## Pull Request Guidelines
