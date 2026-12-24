@@ -455,4 +455,138 @@ RSpec.describe "bundle add" do
       expect(bundled_app("vendor/cache/myrack-1.0.0.gem")).to exist
     end
   end
+
+  describe "when adding a gem downgrades other gems" do
+    before do
+      build_repo4 do
+        build_gem "myrack", "2.0"
+        build_gem "myrack", "3.0"
+        build_gem "extra", "1.0"
+
+        build_gem "web", "1.0" do |s|
+          s.add_dependency "myrack", ">= 1.0"
+        end
+        build_gem "web", "4.0" do |s|
+          s.add_dependency "myrack", ">= 3.0", "< 4"
+          s.add_dependency "extra"
+        end
+
+        build_gem "app", "1.0" do |s|
+          s.add_dependency "web", "= 1.0"
+        end
+        build_gem "app", "4.0" do |s|
+          s.add_dependency "web", "= 4.0"
+        end
+
+        build_gem "helper", "1.0" do |s|
+          s.add_dependency "myrack", ">= 3.0"
+        end
+        build_gem "site", "1.0"
+        build_gem "site", "4.0" do |s|
+          s.add_dependency "helper"
+        end
+
+        build_gem "old_web", "1.0" do |s|
+          s.add_dependency "web", "< 4"
+        end
+      end
+    end
+
+    it "explains which dependency no longer fits and what to run next" do
+      gemfile <<-G
+        source "https://gem.repo4"
+        gem "web"
+      G
+      bundle "lock"
+
+      bundle "add myrack --version=2.0 --skip-install"
+
+      expect(lockfile).to include("web (1.0)")
+      expect(err).to eq <<~E.strip
+        Note: web was downgraded from 4.0 to 1.0.
+          web 4.0 depends on myrack (>= 3.0, < 4), but myrack 2.0 was selected.
+          extra, which web 4.0 depends on, is no longer in the lockfile.
+        Run `bundle update web` to look for a newer version that works with the rest of the bundle.
+      E
+    end
+
+    it "explains when the added gem does not allow the previous version" do
+      gemfile <<-G
+        source "https://gem.repo4"
+        gem "web"
+      G
+      bundle "lock"
+
+      bundle "add old_web --skip-install"
+
+      expect(err).to include <<~E
+        Note: web was downgraded from 4.0 to 1.0.
+          old_web 1.0 depends on web (< 4), which does not allow web 4.0.
+      E
+    end
+
+    it "points gems downgraded together at each other" do
+      gemfile <<-G
+        source "https://gem.repo4"
+        gem "app"
+      G
+      bundle "lock"
+
+      bundle "add myrack --version=2.0 --skip-install"
+
+      expect(err).to eq <<~E.strip
+        Note: app was downgraded from 4.0 to 1.0.
+          app 4.0 does not work with web 1.0, which was also downgraded.
+        Note: web was downgraded from 4.0 to 1.0.
+          web 4.0 depends on myrack (>= 3.0, < 4), but myrack 2.0 was selected.
+          extra, which web 4.0 depends on, is no longer in the lockfile.
+        Run `bundle update app web` to look for newer versions that work with the rest of the bundle.
+      E
+    end
+
+    it "does not blame a dependency relaxed by an override" do
+      gemfile <<-G
+        source "https://gem.repo4"
+        override "myrack", version: "= 2.0"
+        gem "web"
+      G
+      bundle "lock"
+      expect(lockfile).to include("web (4.0)").and include("myrack (2.0)")
+
+      bundle "add old_web --skip-install"
+
+      expect(err).to include("Note: web was downgraded from 4.0 to 1.0.")
+      expect(err).not_to include("depends on myrack")
+    end
+
+    it "explains a conflict in a dependency that is no longer in the lockfile" do
+      gemfile <<-G
+        source "https://gem.repo4"
+        gem "site"
+      G
+      bundle "lock"
+
+      bundle "add myrack --version=2.0 --skip-install"
+
+      expect(err).to include <<~E
+        Note: site was downgraded from 4.0 to 1.0.
+          helper 1.0 depends on myrack (>= 3.0), but myrack 2.0 was selected.
+          helper, which site 4.0 depends on, is no longer in the lockfile.
+      E
+    end
+
+    it "prints nothing when only the added gem moves to an older version" do
+      gemfile <<-G
+        source "https://gem.repo4"
+        gem "web", "1.0"
+      G
+      bundle "lock"
+      expect(lockfile).to include("myrack (3.0)")
+
+      bundle "add myrack --version=2.0 --skip-install"
+
+      expect(lockfile).to include("myrack (2.0)")
+      expect(err).to be_empty
+    end
+  end
 end
