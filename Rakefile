@@ -60,12 +60,14 @@ task :update_rspec_deps do |_, _args|
   Spec::Rubygems.dev_bundle "lock", "--update", "rspec-core", "rspec-expectations", "rspec-mocks", gemfile: "tool/bundler/standard_gems.rb"
 end
 
-desc "Setup git hooks"
-task :git_hooks do
-  sh "git config core.hooksPath .githooks"
+task :check_test_files do
+  if ENV["TEST"] && FileList[ENV["TEST"].split(",")].empty?
+    abort "No test files match TEST=#{ENV["TEST"]}"
+  end
 end
 
 Rake::TestTask.new do |t|
+  t.deps = :check_test_files
   t.ruby_opts = %w[-w]
   t.ruby_opts << "-rdevkit" if RbConfig::CONFIG["host_os"].include?("mingw")
 
@@ -77,6 +79,11 @@ Rake::TestTask.new do |t|
   t.libs << "test"
   t.test_files = FileList["test/**/test_*.rb"]
 end
+
+# On GitHub Actions, test-unit annotates some failures without the name of the
+# test, and only when this is set. .github/problem-matchers/tests.json covers all
+# of them with the name.
+ENV.delete("GITHUB_WORKSPACE")
 
 namespace "test" do
   desc "Run each test isolatedly by specifying the relative test file path"
@@ -219,6 +226,51 @@ namespace :rubocop do
 end
 
 task rubocop: %w[rubocop:setup rubocop:run]
+
+namespace :lint do
+  lock = ".github/workflows/lint/pylock.toml"
+  venv = "tmp/lint"
+  installed = "#{venv}/installed"
+
+  file installed => lock do
+    sh("uv", "--version") do |ok, _|
+      raise "uv is needed to install the Python linters. See https://docs.astral.sh/uv/" unless ok
+    end
+
+    rm_rf venv
+    sh "uv", "venv", "--python", "3.13", venv
+    sh "uv", "pip", "install", "--python", venv, "-r", lock
+    touch installed
+  end
+
+  { "codespell" => [], "yamllint" => %w[.], "zizmor" => %w[.] }.each do |name, args|
+    desc "Run #{name} with the version used in CI"
+    task name => installed do
+      sh File.join(venv, Gem.win_platform? ? "Scripts" : "bin", name), *args
+    end
+  end
+
+  desc "Run the Markdown linter"
+  task markdown: "rubocop:setup" do
+    sh "bin/mdl", "-g", ".", "-r", "MD001,MD025"
+  end
+end
+
+desc "Run the linters that CI runs, and list the ones that failed at the end"
+task :lint do
+  linters = %w[lint:codespell lint:yamllint lint:zizmor rubocop check_deprecations lint:markdown quality:check docs]
+
+  failed = linters.reject do |name|
+    puts "==> bin/rake #{name}"
+    Rake::Task[name].invoke
+    true
+  rescue StandardError => e
+    warn e.message
+    false
+  end
+
+  abort "Failed linters: #{failed.join(", ")}" if failed.any?
+end
 
 # --------------------------------------------------------------------
 # Creating a release
@@ -597,7 +649,7 @@ module Rubygems
   class ProjectFiles
     def self.all
       files = []
-      exclude = %r{\A(?:\.|tool/|Rakefile|bin|test|spec|doc)}
+      exclude = %r{\A(?:\.|tool/|AGENTS\.md|Rakefile|bin|test|spec|doc)}
       tracked_files = `git ls-files`.split("\n")
 
       tracked_files.each do |path|

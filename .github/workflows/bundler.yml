@@ -90,7 +90,7 @@ jobs:
         run: ruby -i -pe 'sub(/^(\s*VERSION = ")(\d+\.\d+\.\d+)\.dev/, "\\1\\2")' lib/rubygems.rb lib/bundler/version.rb
         if: matrix.strip_dev
       - name: Restore gem caches
-        uses: actions/cache/restore@v6
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: restore-cache
         with:
           path: |
@@ -121,7 +121,7 @@ jobs:
           BUNDLE_CLEAN: 1
       - name: Save gems cache
         if: steps.restore-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v6
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             tmp/gems/base
@@ -137,6 +137,8 @@ jobs:
       - name: Prepare dependencies
         run: |
           bin/rake dev:deps
+      - name: List failed tests as annotations
+        run: echo "::add-matcher::.github/problem-matchers/tests.json"
       - name: Run Test (CRuby)
         run: |
           bin/parallel_rspec

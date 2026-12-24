@@ -1,0 +1,36 @@
+{
+  "problemMatcher": [
+    {
+      "owner": "rspec",
+      "pattern": [
+        {
+          "regexp": "^rspec ('?\\./([^':\\[]+)(?::(\\d+))?.* # .+)$",
+          "message": 1,
+          "file": 2,
+          "line": 3
+        }
+      ]
+    },
+    {
+      "owner": "test-unit",
+      "pattern": [
+        {
+          "regexp": "^((?:Failure|Error): test.*\\([A-Z][\\w:]*\\).*)$",
+          "message": 1
+        }
+      ]
+    },
+    {
+      "owner": "ruby-core-test-all",
+      "pattern": [
+        {
+          "regexp": "^\\s*\\d+\\) (?:Failure|Error):$"
+        },
+        {
+          "regexp": "^([A-Z][\\w:]*#test.*)$",
+          "message": 1
+        }
+      ]
+    }
+  ]
+}

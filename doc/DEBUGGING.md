@@ -1,7 +1,5 @@
 # Debugging
 
-Debugging Bundler can be challenging, don't be discouraged 🤗.
-
 Make sure you've followed the [development setup](GETTING_STARTED.md) docs before trying to debug.
 
 ## Print debugging
@@ -17,8 +15,6 @@ puts "specification.class.name: #{specification.class.name}"
 puts "spec.method(:to_checksum).source_location: #{spec.method(:to_checksum).source_location}"
 # etc
 ```
-
-To learn more print debugging strategies, [TODO: link to doc]
 
 ## REPL debugging
 
@@ -46,7 +42,7 @@ RUBYOPT=-rpry-byebug dbundle # for pry-byebug
 ```
 
 > **Note**
-> Interactive debugging is not possible in the test suite. Most tests use Open3 to run Bundler in a sub process and capture the output into a string, which makes it impossible to use pry even if you can get it to load.
+> You cannot step through code from the Bundler specs. Most of them run Bundler in a child process and capture its output. Reproduce the problem with `dbundle` instead.
 
 ### Local setup
 
@@ -64,18 +60,11 @@ And then you should have a Gemfile ready for you to edit as needed for your test
 
 ### Debugging with `pry`
 
-To dive into the code with Pry: `RUBYOPT=-rpry dbundle` to require pry and then run commands.
+Bundler removes gems that are not in the Gemfile from the load path, so `require "pry"` next to your breakpoint fails. Load it before Bundler starts instead, and then use `binding.pry` as usual:
 
-For background context: you can manipulate environment variables in Ruby to control the Ruby interpreter's behavior. Ruby uses the `RUBYOPT` environment variable to specify options to launch Ruby with.
-
-The arguments of `RUBYOPT` are applied as if you had typed them as flags after `ruby`. The `-r` flag means 'require'. So saying `-rpry` means `require 'pry'`. To illustrate, `ruby -rpry /path/to/bundle` is the same as `RUBYOPT=-rpry ruby /path/to/bundle`.
-
-So, `RUBYOPT=-rpry dbundle` is saying "require pry and require this path to Bundler", which means that you will start your development environment with `pry` and your local bundler.
-
-_Why is this necessary?_ Why isn't `require 'pry'; binding.pry` enough?
-
-The reason for combining `RUBYOPT` with `dbundle` is because Bundler takes over what gems are available. If you have `pry` installed on your machine but not included in the Gemfile, Bundler itself will remove `pry` from the list of gems you can require. Setting `RUBYOPT=-rpry` is a way to require `pry` before Bundler takes over and removes it from the list of gems that can be required. That way, later, you can take advantage of `binding.pry` and have it work.
-Unfortunately, if you waited until the point of `binding.pry` to `require 'pry'`, it would fail anytime `pry` is not in the Gemfile.
+```bash
+RUBYOPT=-rpry dbundle
+```
 
 ### RubyGems test case
 By default, the initialized Gemfile's remote is `"https://rubygems.org"`. You can add any gem hosted on rubygems and then run your Bundler shell alias (`dbundle`) to test your code.
@@ -105,16 +94,27 @@ Run the test suite in parallel if you haven't already.
 bin/parallel_rspec
 ```
 
-Then you'll find built gems in the `tmp` directory, e.g. `tmp/1/gems/remote1/`
+Then you'll find built gems in the `tmp` directory, e.g. `tmp/2.1/gems/remote1/`. The first number is `test_env_version` in `spec/support/path.rb`, and the second is the number of the parallel worker.
 
 You can set up your Gemfile with a file source pointing to the built gems from your test run.
 
 ```ruby
 # frozen_string_literal: true
 
-source "file:///[path to repo root]/tmp/1/gems/remote1/"
+source "file:///[path to repo root]/tmp/2.1/gems/remote1/"
 
 gem "rack", '=0.9.1'
 ```
 
 Then you can test in the same way as you did in the previous example when fetching the gem from the RubyGems source.
+
+## Debugging without a prompt
+
+`rdbg --batch` (debug 1.12.0 or later) prints values at a breakpoint and never waits for input, so it also works in scripts and for coding agents:
+
+```bash
+rdbg --batch --break 'Gem::Specification#activate if: name == "rake" do: bt 4' -- -I lib -e 'gem "rake"'
+rdbg --batch --catch 'Gem::MissingSpecError do: bt 5' -- -I lib -e 'gem "no-such-gem"'
+```
+
+A misspelled method name only prints `(pending)`, so check that the breakpoint was hit.

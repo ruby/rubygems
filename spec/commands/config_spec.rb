@@ -578,6 +578,19 @@ E
       expect(home(".bundle/config").read).to include("user:new")
     end
 
+    it "set keeps existing non-ASCII values without a UTF-8 locale" do
+      env = { "LC_ALL" => "C" }
+      bundle "config set --local path #{tmp("♥")}", env: env
+      bundle "config set --local bin #{tmp("♥/bin")}", env: env
+      bundle "config set --local jobs 2", env: env
+
+      expect(bundle_config).to eq(
+        "BUNDLE_PATH" => tmp("♥").to_s,
+        "BUNDLE_BIN" => tmp("♥/bin").to_s,
+        "BUNDLE_JOBS" => "2"
+      )
+    end
+
     it "set replaces existing values stored as a YAML array" do
       create_file bundled_app(".bundle/config"), <<~YAML
         ---
