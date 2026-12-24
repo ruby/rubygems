@@ -77,6 +77,8 @@ jobs:
           bundler: none
       - name: Install Dependencies
         run: bin/rake setup
+      - name: List failed tests as annotations
+        run: echo "::add-matcher::.github/problem-matchers/tests.json"
       - name: Run Test
         run: bin/rake test
         if: matrix.ruby.name != 'truffleruby' && matrix.ruby.name != 'jruby' && matrix.symlink != 'off'
@@ -150,6 +152,8 @@ jobs:
       - name: Install Dependencies
         run: bin/rake setup
 
+      - name: List failed tests as annotations
+        run: echo "::add-matcher::.github/problem-matchers/tests.json"
       - name: Run Test
         run: bin/rake test
 

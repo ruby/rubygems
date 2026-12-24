@@ -49,6 +49,8 @@ jobs:
           bundler: none
       - name: Prepare dependencies
         run: bin/rake dev:deps
+      - name: List failed tests as annotations
+        run: echo "::add-matcher::.github/problem-matchers/tests.json"
       - name: Run Test
         run: bin/rake spec:realworld
       - name: Upload used cassettes as artifact
@@ -99,6 +101,8 @@ jobs:
           bundler: none
       - name: Prepare dependencies
         run: bin/rake dev:deps
+      - name: List failed tests as annotations
+        run: echo "::add-matcher::.github/problem-matchers/tests.json"
       - name: Run Test
         run: bin/rake spec:realworld
       - name: Upload used cassettes as artifact

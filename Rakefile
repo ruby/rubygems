@@ -78,6 +78,11 @@ Rake::TestTask.new do |t|
   t.test_files = FileList["test/**/test_*.rb"]
 end
 
+# On GitHub Actions, test-unit annotates some failures without the name of the
+# test, and only when this is set. .github/problem-matchers/tests.json covers all
+# of them with the name.
+ENV.delete("GITHUB_WORKSPACE")
+
 namespace "test" do
   desc "Run each test isolatedly by specifying the relative test file path"
   task "isolated" do
