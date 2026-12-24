@@ -1,70 +1,26 @@
 # Troubleshooting common issues
 
-Stuck using Bundler? Browse these common issues before [filing a new issue](https://github.com/ruby/rubygems/issues/new?labels=Bundler&template=bundler-related-issue.md).
+Start with the guides:
 
-## Permission denied when installing bundler
+- [Troubleshooting](https://guides.rubygems.org/troubleshooting/) covers native extension builds, dependency conflicts and `bundle doctor`.
+- [TLS/SSL troubleshooting](https://guides.rubygems.org/rubygems_tls_ssl_troubleshooting_guide/) covers certificate and connection errors.
+- [Bundler compatibility](https://guides.rubygems.org/bundler-compatibility/) lists the Ruby and RubyGems versions that each Bundler supports.
 
-Certain operating systems such as macOS and Ubuntu have versions of Ruby that require elevated privileges to install gems.
+## Permission errors
 
-    ERROR:  While executing gem ... (Gem::FilePermissionError)
-      You don't have write permissions for the /Library/Ruby/Gems/2.0.0 directory.
+`Gem::FilePermissionError` means that your Ruby is installed where you cannot write, which is common for the Ruby that comes with the operating system. Do not use `sudo`. Install Ruby with a version manager such as [rbenv](https://github.com/rbenv/rbenv) or [chruby](https://github.com/postmodern/chruby), or install the gem into your home directory:
 
-There are multiple ways to solve this issue. You can install bundler with elevated privileges using `sudo` or `su`.
+    gem install <gem> --user-install
 
-    sudo gem install bundler
+`gem env` shows that directory as `USER INSTALLATION DIRECTORY`. Add its `bin` directory to your `PATH`.
 
-If you cannot elevate your privileges or do not want to globally install Bundler, you can use the `--user-install` option.
+## Before you open an issue
 
-    gem install bundler --user-install
+Run the commands for the tool that fails:
 
-This will install Bundler into your home directory. Note that you will need to append `~/.gem/ruby/<ruby version>/bin` to your `$PATH` variable to use `bundle`.
+| Problem with | Commands |
+| --- | --- |
+| Bundler | `bundle doctor` and `bundle env` |
+| RubyGems | `gem env` |
 
-## Heroku errors
-
-Please open a ticket with [Heroku](https://www.heroku.com) if you're having trouble deploying. They have a professional support team who can help you resolve Heroku issues far better than the Bundler team can. If the problem that you are having turns out to be a bug in Bundler itself, [Heroku support](https://www.heroku.com/support) can get the exact details to us.
-
-## Other problems
-
-First, figure out exactly what it is that you're trying to do (see [XY Problem](http://xyproblem.info/)). Then, go to the [RubyGems guides](https://guides.rubygems.org/) and see if we have instructions on how to do that.
-
-Second, check [the compatibility
-list](https://guides.rubygems.org/bundler-compatibility/), and make sure that the version of Bundler that you are using works with the versions of Ruby and RubyGems that you are using. To see your versions:
-
-    # Bundler version
-    bundle -v
-
-    # Ruby version
-    ruby -v
-
-    # RubyGems version
-    gem -v
-
-If these instructions don't work, or you can't find any appropriate instructions, you can try these troubleshooting steps:
-
-    # Update to the latest version of bundler
-    gem install bundler
-
-    # Remove user-specific gems and git repos
-    rm -rf ~/.bundle/ ~/.gem/bundler/ ~/.gems/cache/bundler/
-
-    # Remove system-wide git repos and git checkouts
-    rm -rf $GEM_HOME/bundler/ $GEM_HOME/cache/bundler/
-
-    # Remove project-specific settings
-    rm -rf .bundle/
-
-    # Remove project-specific cached gems and repos
-    rm -rf vendor/cache/
-
-    # Remove the saved resolve of the Gemfile
-    rm -rf Gemfile.lock
-
-    # Check whether the known-problematic rubygems-bundler and open_gem gems are installed
-    gem list rubygems-bundler open_gem
-
-    # Uninstall them if present
-    rvm gemset use global # if using rvm
-    gem uninstall rubygems-bundler open_gem
-
-    # Try to install one more time
-    bundle install
+Then [open an issue](https://github.com/ruby/rubygems/issues/new/choose) with the output and the steps to reproduce the problem. Remove credentials and private host names from the output first.
