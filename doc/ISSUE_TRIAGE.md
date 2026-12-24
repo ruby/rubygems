@@ -35,7 +35,9 @@ When examining a ticket, consider these key questions:
 
 ## Fixing a triaged issue
 
-Once you've reproduced and understand an issue, you can help fix it:
+This section is for maintainers and for people who are affected by the issue. We do not accept pull requests whose only purpose is to fix an issue someone else reported. See [Your Responsibility as a Contributor](../CONTRIBUTING.md#your-responsibility-as-a-contributor).
+
+To fix an issue:
 
 1. **Discuss on the issue**: Coordinate with others to avoid duplicate work and gather feedback.
 2. **Follow the pull request guide**: See [PULL_REQUESTS.md](PULL_REQUESTS.md).
@@ -58,13 +60,6 @@ Issues waiting for user feedback may become stale. The process is:
 4. If required details never arrive: Close the ticket.
 
 ## Label guide
-
-### Contribution labels
-
-Guide contributors to issues they can take on:
-
-- **good first issue**: Suitable for newcomers; reasonably scoped for someone new to the codebase.
-- **help wanted**: Unclaimed work awaiting volunteers.
 
 ### Type labels (`type: *`)
 
