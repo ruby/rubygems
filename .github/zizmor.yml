@@ -1,0 +1,5 @@
+rules:
+  adhoc-packages:
+    ignore:
+      # This workflow tests `gem install` and `bundle add` themselves.
+      - install-rubygems.yml
