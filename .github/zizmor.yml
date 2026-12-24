@@ -1,0 +1,15 @@
+rules:
+  adhoc-packages:
+    ignore:
+      # This workflow tests `gem install` and `bundle add` themselves.
+      - install-rubygems.yml
+  # Accepted as they are, so that `bin/rake lint` only reports new findings.
+  archived-uses:
+    ignore:
+      - sync-ruby.yml
+  github-app:
+    ignore:
+      - sync-ruby.yml
+  dependabot-cooldown:
+    ignore:
+      - dependabot.yml
