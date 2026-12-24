@@ -9,7 +9,7 @@ RubyGems (`lib/rubygems/`, tested with test-unit in `test/`) and Bundler (`lib/b
 
 ## Check your change
 
-- Run the related test file, then `bin/rake rubocop` and `bin/rake quality:check`.
+- Run the related test file, then `bin/rake lint`. It runs the linters of CI and lists the ones that failed at the end.
 - Confirm that a regression test fails without the fix.
 - Do not weaken or delete a test to make it pass.
 - Never run two Bundler spec processes in one checkout. They share `tmp/`.

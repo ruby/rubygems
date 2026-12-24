@@ -89,8 +89,9 @@ You can also name a RubyGems tag. It must be a version that your Ruby and Bundle
 
 Check code style and the repository's own rules:
 
-    bin/rake rubocop
-    bin/rake quality:check
+    bin/rake lint
+
+This runs the linters of CI one after another and lists the ones that failed at the end. It needs [uv](https://docs.astral.sh/uv/) for `codespell`, `yamllint` and `zizmor`. `bin/rake -T lint` lists the tasks for a single linter.
 
 `bin/rake rubocop` installs the lint gems and checks every file. After that, `bin/rubocop <file>` checks a single file.
 

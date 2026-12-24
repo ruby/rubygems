@@ -88,6 +88,10 @@ jobs:
           ruby tool/sync_default_gems.rb rubygems
           mv spec/bundler/support/bundle spec/bin/bundle 2>/dev/null || true
         working-directory: ruby/ruby
+      - name: List failed tests as annotations
+        run: echo "::add-matcher::${RUBYGEMS_PATH}/.github/problem-matchers/tests.json"
+        env:
+          RUBYGEMS_PATH: ${{ matrix.branch == 'ruby_3_4' && 'rubygems/rubygems' || 'ruby/rubygems' }}
       - name: Test RubyGems
         run: make -s test-all TESTS="--no-retry -j$((1 + $(nproc)))"
         working-directory: ruby/ruby
@@ -152,6 +156,8 @@ jobs:
           RUBYOPT: ${{ matrix.suite.rubyopt }}
         working-directory: rubygems
         if: steps.build.outcome == 'success'
+      - name: List failed tests as annotations
+        run: echo "::add-matcher::rubygems/.github/problem-matchers/tests.json"
       - name: Run Test
         run: bin/rake ${{ matrix.suite.task }}
         env:

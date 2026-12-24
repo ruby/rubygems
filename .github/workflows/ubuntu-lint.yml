@@ -81,7 +81,7 @@ jobs:
       - name: Check expired deprecations
         run: bin/rake check_deprecations
       - name: Run Markdown Lint
-        run: bin/mdl -g . -r MD001,MD025
+        run: bin/rake lint:markdown
       - name: Generate docs
         run: bin/rake docs
 

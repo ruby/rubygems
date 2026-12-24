@@ -137,6 +137,8 @@ jobs:
       - name: Prepare dependencies
         run: |
           bin/rake dev:deps
+      - name: List failed tests as annotations
+        run: echo "::add-matcher::.github/problem-matchers/tests.json"
       - name: Run Test (CRuby)
         run: |
           bin/parallel_rspec
