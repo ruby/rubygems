@@ -811,6 +811,36 @@ RSpec.describe "bundler/inline#gemfile" do
     expect(lockfile).to eq(original_lockfile)
   end
 
+  it "respects the user's cache and config locations" do
+    user_config = tmp("user_config")
+    File.write(user_config, "---\nBUNDLE_COOLDOWN: \"3\"\n")
+
+    script <<-RUBY, env: { "BUNDLER_SPEC_GEM_REPO" => gem_repo1.to_s, "BUNDLE_USER_CACHE" => tmp("user_cache").to_s, "BUNDLE_USER_CONFIG" => user_config.to_s }
+      gemfile(true) do
+        source "https://gem.repo1"
+        gem "myrack"
+      end
+
+      puts "cooldown: \#{Bundler.settings[:cooldown]}"
+    RUBY
+
+    expect(out).to include("cooldown: 3")
+    expect(tmp("user_cache/compact_index")).to be_directory
+    expect(home(".bundle/cache")).not_to exist
+  end
+
+  it "ignores an empty user cache location" do
+    script <<-RUBY, env: { "BUNDLER_SPEC_GEM_REPO" => gem_repo1.to_s, "BUNDLE_USER_CACHE" => "" }
+      gemfile(true) do
+        source "https://gem.repo1"
+        gem "myrack"
+      end
+    RUBY
+
+    expect(home(".bundle/cache/compact_index")).to be_directory
+    expect(bundled_app("compact_index")).not_to exist
+  end
+
   it "runs the script's at_exit hooks only once when installing gems" do
     script <<-RUBY
       at_exit { puts "at_exit" }
