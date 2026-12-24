@@ -197,6 +197,7 @@ module Bundler
       else
         spec_install.error = "#{message}\n\n#{require_tree_for_spec(spec_install.spec)}"
         spec_install.state = :failed
+        Plugin.hook(Plugin::Events::GEM_AFTER_INSTALL, spec_install)
       end
 
       spec_install
