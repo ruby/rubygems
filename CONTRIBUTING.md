@@ -6,6 +6,14 @@ Thank you for your interest in contributing to RubyGems and Bundler! Community i
 
 By participating in this project, you agree to abide by the terms of the [Code of Conduct](CODE_OF_CONDUCT.md).
 
+## Your Responsibility as a Contributor
+
+You are fully responsible for everything you submit, whether you wrote it yourself or used an AI tool. Understand your change, test it, and be ready to explain why it is correct. You are welcome to use AI to write or translate your replies, but we treat every reply as your own words.
+
+Please open issues and pull requests for bugs you have run into or features you need. We do not accept pull requests whose only purpose is to fix an issue someone else reported. If the same problem affects you, describe how you hit it.
+
+We may close contributions that do not meet these expectations without a detailed explanation.
+
 ## Getting Started
 
 Before submitting a contribution:
@@ -37,15 +45,13 @@ For more information on contributing to the RubyGems ecosystem, see [guides.ruby
 
 ## First-Time Contributors
 
-Issues labeled [good first issue](https://github.com/ruby/rubygems/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) or [help wanted](https://github.com/ruby/rubygems/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22) are open for anyone to work on. Here are some great ways to begin:
+Here are some great ways to begin:
 
 - **Test prerelease versions**: Run `gem install bundler --pre` and report any issues
 - **Report bugs or suggest features**: [Open an issue](https://github.com/ruby/rubygems/issues/new?labels=Bundler&template=bundler-related-issue.md) (see [new features documentation](doc/NEW_FEATURES.md))
 - **Improve documentation**: Contribute to the [guides](https://guides.rubygems.org/) or [man pages](https://guides.rubygems.org/command-reference/bundle/)
 - **Triage issues**: [Check issue completeness](doc/ISSUE_TRIAGE.md) and help close incomplete reports
-- **Write tests**: Add failing tests for [reported bugs](https://github.com/ruby/rubygems/issues) or backfill missing test coverage
 - **Review pull requests**: Provide feedback on [pull requests](https://github.com/ruby/rubygems/pulls)
-- **Improve code**: No patch is too small—fix typos, improve code clarity, or clean up whitespace
 - **Contribute features**: See [adding new features](doc/NEW_FEATURES.md)
 
 ## Pull Request Guidelines

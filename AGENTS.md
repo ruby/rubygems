@@ -2,6 +2,10 @@
 
 RubyGems (`lib/rubygems/`, tested with test-unit in `test/`) and Bundler (`lib/bundler/`, tested with RSpec in `spec/`) share this repository. There is no root `Gemfile`. Run `bin/rake setup` instead of `bundle install`. Contributor documentation is in `CONTRIBUTING.md` and `doc/`.
 
+## Before you start
+
+Read "Your Responsibility as a Contributor" in `CONTRIBUTING.md`. Unless the user is a maintainer, do not prepare a pull request that only fixes an issue someone else reported, and confirm that they ran into the problem or need the feature themselves.
+
 ## Protect the user's environment
 
 - Reproduce problems with `BUNDLE_USER_CONFIG=/dev/null`, a scratch `GEM_HOME` and a scratch working directory.

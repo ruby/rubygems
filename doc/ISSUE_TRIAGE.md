@@ -31,11 +31,13 @@ When examining a ticket, consider these key questions:
 
 - **Cannot reproduce**: Comment with what you tried; the bug may already be fixed.
 - **User feedback needed**: Apply the "status: feedback required" label to mark stale issues.
-- **Successfully reproduced**: You're ready to fix or assign it. :)
+- **Successfully reproduced**: Comment with the versions and steps you used, so that a maintainer can confirm the issue.
 
 ## Fixing a triaged issue
 
-Once you've reproduced and understand an issue, you can help fix it:
+This section is for maintainers and for people who are affected by the issue. We do not accept pull requests whose only purpose is to fix an issue someone else reported. See [Your Responsibility as a Contributor](../CONTRIBUTING.md#your-responsibility-as-a-contributor).
+
+To fix an issue:
 
 1. **Discuss on the issue**: Coordinate with others to avoid duplicate work and gather feedback.
 2. **Follow the pull request guide**: See [PULL_REQUESTS.md](PULL_REQUESTS.md).
@@ -58,13 +60,6 @@ Issues waiting for user feedback may become stale. The process is:
 4. If required details never arrive: Close the ticket.
 
 ## Label guide
-
-### Contribution labels
-
-Guide contributors to issues they can take on:
-
-- **good first issue**: Suitable for newcomers; reasonably scoped for someone new to the codebase.
-- **help wanted**: Unclaimed work awaiting volunteers.
 
 ### Type labels (`type: *`)
 
@@ -90,7 +85,7 @@ Indicate the state of an issue or pull request:
 
 - **triage**: Needs maintainer review and labeling.
 - **confirmed**: Accepted as valid; not yet ready for work.
-- **ready**: Open for collaboration with a described approach.
+- **ready**: The approach is described and work can start.
 - **working**: Assigned and in progress.
 - **feedback required**: Blocked waiting on reporter information.
 - **blocked / backlog**: Paused due to external dependency or decision.
