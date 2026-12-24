@@ -65,7 +65,14 @@ task :git_hooks do
   sh "git config core.hooksPath .githooks"
 end
 
+task :check_test_files do
+  if ENV["TEST"] && FileList[ENV["TEST"].split(",")].empty?
+    abort "No test files match TEST=#{ENV["TEST"]}"
+  end
+end
+
 Rake::TestTask.new do |t|
+  t.deps = :check_test_files
   t.ruby_opts = %w[-w]
   t.ruby_opts << "-rdevkit" if RbConfig::CONFIG["host_os"].include?("mingw")
 

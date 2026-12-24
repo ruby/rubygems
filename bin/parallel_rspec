@@ -7,5 +7,21 @@ require_relative "../spec/support/setup"
 # encoding, and hangs on non-ASCII output if no UTF-8 locale is set.
 Encoding.default_external = Encoding::UTF_8
 
-require "turbo_tests"
+begin
+  require "turbo_tests"
+rescue LoadError => e
+  raise unless e.path == "turbo_tests"
+  Spec::Rubygems.abort_with_setup_hint("turbo_tests")
+end
+
+TurboTests::Runner.prepend(Module.new do
+  def run
+    status = super
+    return status unless status == 0 && @reporter.instance_variable_get(:@all_examples).empty?
+
+    warn "No examples matched, so nothing was run."
+    1
+  end
+end)
+
 TurboTests::CLI.new(ARGV).run
