@@ -6,7 +6,7 @@ When a failure looks unrelated, run the same file on an unmodified `master` in a
 
 - **An old Bundler in `tmp/`**: if a spec behaves as if your change were missing, list `tmp/gems/pristine_system/**/bundler-*`. A leftover copy with a higher version wins over the current one. Remove `tmp/gems/pristine_system`, which the suite builds again.
 - **The wrong Ruby in child processes**: specs start `ruby`, `rspec` and `rake` from `PATH`. A version manager shim can pick another Ruby, and the errors then look like missing methods. Put the `bin` directory of the intended Ruby first on `PATH`.
-- **Artifice loads default gems first**: the fake servers under `spec/support/artifice/` load `openssl`, `uri`, `tempfile` and others before Bundler runs. A spec for a conflict with a default gem can therefore pass without the fix. Use a `file://` source and `artifice: nil`.
+- **Artifice loads default gems first**: the fake servers under `spec/support/artifice/` load `digest`, `fileutils`, `time` and others before Bundler runs. A spec for a conflict with a default gem can therefore pass without the fix. Use a `file://` source and `artifice: nil`.
 - **`simulate_platform`** changes the platform of gems, not `RUBY_ENGINE`. It does not turn on `platforms :jruby` in a Gemfile.
 - **`build_repo2` called again** keeps the gems that are already in the repository.
 
