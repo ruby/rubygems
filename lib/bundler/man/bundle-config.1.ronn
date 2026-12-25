@@ -329,6 +329,12 @@ learn more about their operation in [bundle install(1)](bundle-install.1.html).
    Deprecated name for `keep_outdated_cache`. Each priority level is checked
    for `keep_outdated_cache` and then for `no_prune`, and the first value
    found wins. `no_prune` will be removed in Bundler 5.
+* `normalize_platforms` (`BUNDLE_NORMALIZE_PLATFORMS`):
+   Normalize the platforms in the lockfile when Bundler resolves dependencies
+   against a remote source. For example, when an updated gem supports a new
+   platform, Bundler adds it if the whole bundle supports it. Defaults to false.
+   Explicit platform changes and `--prefer-local` take precedence. To normalize
+   an existing lockfile immediately, run `bundle lock --normalize-platforms`.
 * `only` (`BUNDLE_ONLY`):
    A space-separated list of groups to install only gems of the specified groups.
    Please check carefully if you want to install also gems without a group, because
