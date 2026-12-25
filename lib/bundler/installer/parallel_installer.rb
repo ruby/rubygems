@@ -113,6 +113,15 @@ module Bundler
         enqueue_specs(installed_specs)
 
         process_specs(installed_specs) until finished_installing?
+
+        # Raise before waiting for the other builds below, so that only the
+        # failures known at this point are reported.
+        handle_error if failed_specs.any?
+      ensure
+        # Builds that are still running give their job slots back through a raw
+        # descriptor. Wait for them before the jobserver is closed, because the
+        # descriptor may then already belong to a file of another gem.
+        @worker_pool&.stop
       end
     end
 

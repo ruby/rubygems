@@ -238,6 +238,75 @@ RSpec.describe Bundler::ParallelInstaller do
       expect(acquired["two"]).to eq(3)
     end
 
+    it "does not write job tokens into other files when a gem fails to install" do
+      old_method = Bundler::RubyGemsGemInstaller.instance_method(:build_jobs)
+
+      build_repo2 do
+        %w[one two].each do |name|
+          build_gem name do |spec|
+            spec.extensions << "ext/extconf.rb"
+            spec.write "ext/extconf.rb", "abort 'extconf failed'"
+          end
+        end
+      end
+
+      parallel_installer = Bundler::ParallelInstaller.new(installer, definition.specs, 5, false, true)
+      stopping = Thread::Queue.new
+      allow(parallel_installer.send(:worker_pool)).to receive(:stop).and_wrap_original do |original_stop|
+        stopping << true
+        original_stop.call
+      end
+
+      opened_files = []
+      two_acquired = Thread::Queue.new
+      Bundler::RubyGemsGemInstaller.remove_method(:build_jobs)
+
+      # "one" fails while "two" still holds its slots. Once the installer has
+      # noticed, open files the way another worker extracting a gem would, until
+      # one of them reuses the descriptor "two" is about to release its slots to.
+      Bundler::RubyGemsGemInstaller.define_method(:build_jobs) do
+        two_acquired.pop(timeout: 10) if spec.name == "one"
+        value = old_method.bind(self).call
+
+        if spec.name == "two"
+          two_acquired << true
+          stopping.pop(timeout: 10)
+          100.times do |i|
+            opened_files << File.open(File.join(spec.gem_dir, "file_#{i}"), "w")
+            break if opened_files.last.fileno == @jobserver_write_io.fileno
+          end
+        end
+
+        value
+      end
+
+      expect { parallel_installer.call }.to raise_error(Bundler::InstallError) {|error|
+        expect(error.message).to include("installing one")
+        expect(error.message).not_to include("installing two")
+      }
+
+      opened_files.each(&:flush)
+      expect(opened_files.map {|file| File.read(file.path) }).to all(be_empty)
+    ensure
+      opened_files&.each(&:close)
+      Bundler::RubyGemsGemInstaller.remove_method(:build_jobs)
+      Bundler::RubyGemsGemInstaller.define_method(:build_jobs, old_method)
+    end
+
+    it "stops the installation workers before closing the jobserver when an exception is raised" do
+      parallel_installer = Bundler::ParallelInstaller.new(installer, definition.specs, 5, false, true)
+      allow(parallel_installer).to receive(:process_specs).and_raise("unexpected error")
+
+      makeflags_when_stopping = []
+      allow(parallel_installer.send(:worker_pool)).to receive(:stop).and_wrap_original do |original_stop|
+        makeflags_when_stopping << ENV["MAKEFLAGS"]
+        original_stop.call
+      end
+
+      expect { parallel_installer.call }.to raise_error("unexpected error")
+      expect(makeflags_when_stopping.first).to include("--jobserver-auth=")
+    end
+
     # Records how many jobserver slots each gem's build acquired. RubyGems turns
     # that count directly into `make -jN`, so asserting on it verifies slot
     # allocation and release without reading a build log, which a successful
