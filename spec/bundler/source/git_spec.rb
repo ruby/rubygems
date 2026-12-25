@@ -121,6 +121,29 @@ RSpec.describe Bundler::Source::Git do
     end
   end
 
+  describe "path names derived from the locked revision" do
+    let(:options) do
+      { "uri" => uri, "revision" => "/../../../x" }
+    end
+
+    it "keeps the revision a single path component" do
+      expect(subject.extension_dir_name).not_to include("/")
+      expect(subject.app_cache_dirname).not_to include("/")
+      expect(subject.install_path.basename.to_s).to eq(subject.extension_dir_name)
+    end
+
+    context "when the revision uses backslashes" do
+      let(:options) do
+        { "uri" => uri, "revision" => "\\..\\..\\..\\x" }
+      end
+
+      it "keeps the revision a single path component" do
+        expect(subject.extension_dir_name).not_to include("\\")
+        expect(subject.app_cache_dirname).not_to include("\\")
+      end
+    end
+  end
+
   describe "#cache" do
     let(:options) do
       { "uri" => uri, "revision" => "123abc" }
