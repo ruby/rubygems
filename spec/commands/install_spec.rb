@@ -2260,4 +2260,105 @@ RSpec.describe "bundle install with gem sources" do
         #{Bundler::VERSION}
     L
   end
+
+  describe "when a Gemfile change downgrades other gems" do
+    before do
+      build_repo4 do
+        build_gem "myrack", "2.0"
+        build_gem "myrack", "3.0"
+        build_gem "web", "1.0" do |s|
+          s.add_dependency "myrack", ">= 1.0"
+        end
+        build_gem "web", "4.0" do |s|
+          s.add_dependency "myrack", ">= 3.0", "< 4"
+        end
+
+        build_gem "base", "1.0"
+        build_gem "base", "4.0"
+        build_gem "app", "1.0" do |s|
+          s.add_dependency "base"
+        end
+      end
+
+      install_gemfile <<-G
+        source "https://gem.repo4"
+        gem "web"
+      G
+    end
+
+    it "explains why, and only until the lockfile is updated" do
+      install_gemfile <<-G
+        source "https://gem.repo4"
+        gem "web"
+        gem "myrack", "2.0"
+      G
+
+      expect(err).to eq <<~E.strip
+        Note: web was downgraded from 4.0 to 1.0.
+          web 4.0 depends on myrack (>= 3.0, < 4), but myrack 2.0 was selected.
+        Run `bundle update web` to look for a newer version that works with the rest of the bundle.
+      E
+      expect(the_bundle).to include_gems "web 1.0", "myrack 2.0"
+
+      bundle "install"
+      expect(err).to be_empty
+    end
+
+    it "prints nothing when the Gemfile asks for the older version" do
+      install_gemfile <<-G
+        source "https://gem.repo4"
+        gem "web", "1.0"
+      G
+
+      expect(err).to be_empty
+      expect(the_bundle).to include_gems "web 1.0"
+    end
+
+    it "prints nothing when an override asks for the older version of an indirect dependency" do
+      install_gemfile <<-G
+        source "https://gem.repo4"
+        gem "app"
+      G
+      expect(lockfile).to include("base (4.0)")
+
+      install_gemfile <<-G
+        source "https://gem.repo4"
+        override "base", version: "= 1.0"
+        gem "app"
+      G
+
+      expect(err).to be_empty
+      expect(lockfile).to include("base (1.0)")
+    end
+
+    it "prints nothing when the Gemfile switches back from a path source with a newer version" do
+      build_lib "web", "5.0", path: lib_path("web")
+
+      install_gemfile <<-G
+        source "https://gem.repo4"
+        gem "web", path: "#{lib_path("web")}"
+      G
+      expect(lockfile).to include("web (5.0)")
+
+      install_gemfile <<-G
+        source "https://gem.repo4"
+        gem "web"
+      G
+
+      expect(err).to be_empty
+      expect(lockfile).to include("web (4.0)")
+    end
+
+    it "prints nothing when the Gemfile switches to a path source with an older version" do
+      build_lib "web", "1.0", path: lib_path("web")
+
+      install_gemfile <<-G
+        source "https://gem.repo4"
+        gem "web", path: "#{lib_path("web")}"
+      G
+
+      expect(err).to be_empty
+      expect(the_bundle).to include_gems "web 1.0"
+    end
+  end
 end

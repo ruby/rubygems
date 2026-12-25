@@ -207,7 +207,11 @@ RSpec.describe "bundle install" do
       G
 
       expect(out).to include("Installing activesupport 1.2.3 (was 2.3.2)")
-      expect(err).to be_empty
+      expect(err).to eq <<~E.strip
+        Note: activesupport was downgraded from 2.3.2 to 1.2.3.
+          rails_pinned_to_old_activesupport 1.0 depends on activesupport (= 1.2.3), which does not allow activesupport 2.3.2.
+        Run `bundle update activesupport` to look for a newer version that works with the rest of the bundle.
+      E
     end
 
     it "prints the previous version when switching to a previously downloaded gem" do
