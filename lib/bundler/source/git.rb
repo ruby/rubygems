@@ -398,7 +398,10 @@ module Bundler
       end
 
       def shortref_for_path(ref)
-        shortref = ref[0..11]
+        # The revision can come from a lockfile, so keep the result a
+        # single path component: install, extension and app-cache paths
+        # are built from it and later passed to FileUtils.rm_rf.
+        shortref = ref[0..11].gsub(/[^A-Za-z0-9_-]/, "_")
         return shortref unless @sparse_checkout
 
         # Checkouts of the same revision with different cones hold different files
