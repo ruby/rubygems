@@ -222,9 +222,17 @@ module Bundler
     end
 
     def load_plugins
-      Gem.load_plugins
-
       requested_path_gems = @definition.specs.select {|s| s.source.is_a?(Source::Path) }
+
+      # The plugins of gems from a path are loaded below, so don't also load
+      # the plugin of an installed copy of the same gem: both would define the
+      # same constants and hooks.
+      if Bundler.rubygems.provides?(">= 4.2.0.a")
+        Gem.load_plugins(except: requested_path_gems.map(&:name))
+      else
+        Gem.load_plugins
+      end
+
       path_plugin_files = requested_path_gems.flat_map do |spec|
         spec.matches_for_glob("rubygems_plugin#{Bundler.rubygems.suffix_pattern}")
       rescue TypeError
