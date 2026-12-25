@@ -69,11 +69,12 @@ jobs:
         with:
           ruby-version: ${{ matrix.ruby.value }}
           bundler: none
-      - name: Setup java
-        uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165 # v5.0.0
-        with:
-          distribution: temurin
-          java-version: 21.0.7
+      - name: Use Java 21 from the runner image
+        run: |
+          java_home="${JAVA_HOME_21_X64:-${JAVA_HOME_21_arm64:?Java 21 is not installed on this runner}}"
+          echo "JAVA_HOME=$java_home" >> "$GITHUB_ENV"
+          echo "$java_home/bin" >> "$GITHUB_PATH"
+        shell: bash
         if: matrix.ruby.name == 'jruby'
       - name: Prepare dependencies
         run: |
