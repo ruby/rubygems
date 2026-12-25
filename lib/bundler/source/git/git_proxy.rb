@@ -383,7 +383,7 @@ module Bundler
         end
 
         def full_sha_revision?(ref)
-          ref&.match?(/\A\h{40}\z/)
+          ref&.match?(/\A\h{40}(?:\h{24})?\z/)
         end
 
         def git_null(*command, dir: nil)
