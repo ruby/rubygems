@@ -227,6 +227,9 @@ module Bundler
       sources.cached!
 
       if options[:add_checksums] || (!options[:local] && (install_needed? || refetch_needed?(options) || @locked_spec_with_empty_checksums))
+        # Checking what is missing resolved without the remote specs, which
+        # #redundant_ruby_variants needs.
+        @resolve = nil if no_resolve_needed?
         sources.remote!
         true
       else
@@ -395,7 +398,7 @@ module Bundler
           if @removed_platforms.any? || @locked_gems.may_include_redundant_platform_specific_gems?
             SpecSet.new(filter_specs(@locked_specs, @dependencies))
           else
-            @locked_specs
+            without_redundant_ruby_variants(@locked_specs)
           end
         end
       else
@@ -654,6 +657,50 @@ module Bundler
     end
 
     private
+
+    # Bundler 4.1.0 to 4.1.2 locked ruby variants next to the java ones even
+    # when only java platforms are locked. A java variant that is still
+    # available and has the same requirements serves every JRuby that could use
+    # the ruby one, so drop those, along with what only they depend on.
+    def without_redundant_ruby_variants(specs)
+      redundant = redundant_ruby_variants(specs)
+      return specs if redundant.empty?
+
+      remaining = SpecSet.new(specs.to_a - redundant)
+      needed_names = dependencies.map(&:name)
+      # Walk every remaining variant, not only the ones for a platform.
+      needed_names.each do |name|
+        needed_names.concat(remaining[name].flat_map {|s| Override.rewrite_dependencies(@overrides, name, s.runtime_dependencies) }.map(&:name) - needed_names)
+      end
+      SpecSet.new(remaining.select {|spec| needed_names.include?(spec.name) })
+    end
+
+    def redundant_ruby_variants(specs)
+      return [] unless platforms.all? {|platform| Gem::Platform.generic(platform) == Gem::Platform::JAVA }
+
+      forced_names = dependencies.select(&:force_ruby_platform).map(&:name)
+
+      specs.select do |spec|
+        next if spec.platform != Gem::Platform::RUBY || forced_names.include?(spec.name)
+        next if specs[spec.name].none? {|other| other.version == spec.version && other.platform == Gem::Platform::JAVA }
+
+        next unless spec.source.is_a?(Source::Rubygems)
+
+        available = spec.source.remote_variants(spec.name, spec.version)
+        ruby, java = [Gem::Platform::RUBY, Gem::Platform::JAVA].map do |platform|
+          variant = available.find {|s| s.platform == platform && s.content_address.nil? }
+          # Matching loads the requirements that some indexes omit.
+          variant && [variant.matches_current_ruby?, variant.matches_current_rubygems?] &&
+            [variant.required_ruby_version, variant.required_rubygems_version]
+        end
+
+        ruby && ruby == java
+      end
+    rescue BundlerError => e
+      raise if e.is_a?(SecurityError)
+      Bundler.ui.debug "Keeping the locked ruby variants because the java ones can't be checked (#{e})"
+      []
+    end
 
     def lockfile_changes_summary(update_refused_reason)
       added =   []
@@ -960,7 +1007,7 @@ module Bundler
         result.add_originally_invalid_platforms!(platforms, @originally_invalid_platforms)
       end
 
-      specs = SpecSet.new(result.for(dependencies, @platforms | [Gem::Platform::RUBY]))
+      specs = without_redundant_ruby_variants(SpecSet.new(result.for(dependencies, @platforms | [Gem::Platform::RUBY])))
       specs.assign_content_addresses!(@ruby_abis, local: sources.local_mode?)
 
       if sources.local_mode?
