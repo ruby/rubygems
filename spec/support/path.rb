@@ -331,7 +331,6 @@ module Spec
         sinatra
         base64
         logger
-        compact_index
       ]
       path = if deps.all? {|dep| !Dir[scoped_base_system_gem_path.join("gems/#{dep}-*")].empty? }
         scoped_base_system_gem_path
