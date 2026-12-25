@@ -2,9 +2,6 @@
 
 source "https://rubygems.org"
 
-gem "rack", "~> 3.1"
-gem "rack-test", "~> 2.1"
-gem "sinatra", "~> 4.1"
 gem "rake", "~> 13.1"
 gem "rb_sys", ">= 0.9.128"
 gem "rubygems-generate_index", "~> 1.1"
