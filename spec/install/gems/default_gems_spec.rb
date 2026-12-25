@@ -14,6 +14,17 @@ RSpec.describe "bundle install" do
     end
   end
 
+  it "reuses a default gem when its archive is in the system cache during a local install" do
+    FileUtils.cp gem_repo4("gems/foo-2.0.gem"), system_gem_path("cache")
+    install_gemfile <<~G, env: env, local: true, verbose: true
+      source "https://gem.repo4"
+      gem "foo", "2.0"
+    G
+
+    expect(out).to include("Using foo 2.0")
+    expect(out).not_to include("Installing foo 2.0")
+  end
+
   it "warns about older gems when installing" do
     install_gemfile <<~G, env: env
       source "https://gem.repo4"
