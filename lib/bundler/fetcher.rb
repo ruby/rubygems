@@ -169,6 +169,16 @@ module Bundler
         "Your network or your gem server is probably having issues right now."
     end
 
+    # fetch the content of a .gem file without looking it up in the index
+    def fetch_gem(file_name)
+      uri = Gem::URI.parse("#{remote_uri}gems/#{file_name}")
+      return Gem.read_binary(Gem::Util.correct_for_windows_path(uri.path)) if uri.scheme == "file"
+
+      Bundler::Retry.new("fetcher", FAIL_ERRORS).attempts do
+        downloader.fetch(uri).body.to_s
+      end
+    end
+
     # return the specs in the bundler format as an index with retries
     def specs_with_retry(gem_names, source)
       Bundler::Retry.new("fetcher", FAIL_ERRORS).attempts do

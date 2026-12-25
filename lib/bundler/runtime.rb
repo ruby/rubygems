@@ -108,7 +108,7 @@ module Bundler
 
     alias_method :gems, :specs
 
-    def cache(custom_path = nil, local = false)
+    def cache(custom_path = nil, local = false, fetch_bundler: false)
       cache_path = Bundler.app_cache(custom_path)
       SharedHelpers.filesystem_access(cache_path) do |p|
         FileUtils.mkdir_p(p)
@@ -142,6 +142,8 @@ module Bundler
           source.cache(spec, custom_path)
         end
       end
+
+      cache_bundler(custom_path, fetch: fetch_bundler)
 
       SharedHelpers.glob_files_in_dir("*/.git", cache_path.to_s).each do |git_dir|
         FileUtils.rm_rf(git_dir)
@@ -297,11 +299,66 @@ module Bundler
       end
     end
 
+    # The running bundler need not be the one SelfManager switches to, so cache
+    # that one. A default gem bundler has no .gem to copy. Never fail the
+    # command over it.
+    def cache_bundler(custom_path, fetch:)
+      version = bundler_version_to_cache
+      return if version.nil? || version.to_s.end_with?(".dev")
+
+      cache_path = Bundler.app_cache(custom_path)
+      return if Bundler.self_manager.cached_gem_path(version, cache_path)
+
+      # With `path` set, the running bundler may live outside of the bundle.
+      candidates = [Bundler.rubygems.find_bundler(version), Gem.loaded_specs["bundler"]].compact
+      gem_path = candidates.select {|s| s.version == version }.map(&:cache_file).find {|path| File.exist?(path) }
+
+      if gem_path
+        Bundler.ui.info "  * #{File.basename(gem_path)}"
+        store_bundler(cache_path, version, Gem.read_binary(gem_path))
+      elsif fetch
+        Bundler.ui.confirm "Fetching bundler #{version}"
+        store_bundler(cache_path, version, Bundler.self_manager.fetch_gem(version))
+      elsif SharedHelpers.glob_files_in_dir("bundler-[0-9]*.gem", cache_path.to_s).any?
+        Bundler.ui.warn "bundler-#{version} isn't cached because it has no .gem file here. Run `bundle cache` to download it."
+      end
+    rescue BundlerError, Gem::Exception, SystemCallError => e
+      Bundler.ui.warn "bundler-#{version} can't be cached: #{e.message}"
+    end
+
+    # A broken .gem file in the cache would fail every later command, so only
+    # a complete and verified one gets its final name.
+    def store_bundler(cache_path, version, content)
+      temporary_path = File.join(cache_path, "bundler-#{version}.gem.#{Process.pid}.tmp")
+      File.open(temporary_path, "wbx") {|f| f.write(content) }
+      spec = Bundler.self_manager.verified_spec(temporary_path, version)
+      File.rename(temporary_path, File.join(cache_path, spec.file_name))
+    ensure
+      FileUtils.rm_f(temporary_path)
+    end
+
+    def bundler_version_to_cache
+      version = Bundler.settings[:version]
+      return if version == "system"
+      return locked_bundler_version if version == "lockfile"
+
+      Gem::Version.new(version) if !version.strip.empty? && Gem::Version.correct?(version)
+    end
+
+    def locked_bundler_version
+      version = LockfileParser.bundled_with
+      Gem::Version.new(version) if version && !version.empty? && Gem::Version.correct?(version)
+    end
+
     def prune_gem_cache(resolve, cache_path)
       cached = SharedHelpers.glob_files_in_dir("*.gem", cache_path.to_s)
+      # A `version` setting is personal, so it must not remove the locked one.
+      bundler_versions = [bundler_version_to_cache, locked_bundler_version]
 
       cached = cached.delete_if do |path|
         spec = Bundler.rubygems.spec_from_gem path
+
+        next true if spec.name == "bundler" && bundler_versions.include?(spec.version)
 
         resolve.any? do |s|
           s.name == spec.name && s.version == spec.version && !s.source.is_a?(Bundler::Source::Git)

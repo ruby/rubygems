@@ -13,7 +13,7 @@ module Bundler
       warn_if_root
 
       if options[:local]
-        Bundler.self_manager.restart_with_locked_bundler_if_needed
+        Bundler.self_manager.restart_with_locked_bundler_if_needed(from_cache: true)
       else
         Bundler.self_manager.install_locked_bundler_and_restart_with_it_if_needed
       end
