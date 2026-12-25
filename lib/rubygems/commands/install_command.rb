@@ -103,24 +103,19 @@ options and the extension's build options:
   some_extension_gem (1.0)
   $
 
-If you correct the compilation errors by editing the gem files you will need
-to write the specification by hand.  For example:
+If you need to edit the source, rebuild the gem and install it locally.
+A failed install may not cache the .gem file, and writing a specification
+by hand does not mark the extension as built.
 
-  $ gem install some_extension_gem
-  [build fails]
-  Gem files will remain installed in \\
-  /path/to/gems/some_extension_gem-1.0 for inspection.
-  Results logged to /path/to/build_info/some_extension_gem-1.0.gem_make.out
-  $ [cd /path/to/gems/some_extension_gem-1.0]
-  $ [edit files or what-have-you and run make]
-  $ gem spec ../../cache/some_extension_gem-1.0.gem --ruby > \\
-             ../../specifications/some_extension_gem-1.0.gemspec
-  $ gem list some_extension_gem
+Start in a clean directory with the original .gem file (see gem help fetch):
 
-  *** LOCAL GEMS ***
-
-  some_extension_gem (1.0)
-  $
+  $ gem unpack some_extension_gem-1.0.gem
+  $ gem spec some_extension_gem-1.0.gem --ruby > \\
+             some_extension_gem-1.0/some_extension_gem-1.0.gemspec
+  $ cd some_extension_gem-1.0
+  [edit the source to fix the compilation errors]
+  $ gem build some_extension_gem-1.0.gemspec
+  $ gem install --local ./some_extension_gem-1.0.gem
 
 Command Alias
 ==========================
