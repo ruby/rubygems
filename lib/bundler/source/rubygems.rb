@@ -188,9 +188,9 @@ module Bundler
         if spec.remote
           s = begin
             installer.spec
-          rescue Gem::Package::FormatError
+          rescue Gem::Package::FormatError => e
             Bundler.rm_rf(installer.gem)
-            raise
+            raise InstallError, "#{e.class}: #{e.message}"
           rescue Gem::Security::Exception => e
             raise SecurityError,
              "The gem #{installer.gem} can't be installed because " \

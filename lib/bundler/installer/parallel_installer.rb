@@ -84,6 +84,7 @@ module Bundler
     def call
       if @rake
         do_download(@rake, 0)
+        handle_error if @rake.failed?
         do_install(@rake, 0)
         Gem::Specification.reset
       end
@@ -164,7 +165,7 @@ module Bundler
         raise "failed to find a spec to enqueue while installing serially" unless spec_install = @specs.find(&:ready_to_enqueue?)
         spec_install.state = :enqueued
         do_download(spec_install, 0)
-        do_install(spec_install, 0)
+        do_install(spec_install, 0) unless spec_install.failed?
       end
     end
 
@@ -196,6 +197,7 @@ module Bundler
       else
         spec_install.error = "#{message}\n\n#{require_tree_for_spec(spec_install.spec)}"
         spec_install.state = :failed
+        Plugin.hook(Plugin::Events::GEM_AFTER_INSTALL, spec_install)
       end
 
       spec_install

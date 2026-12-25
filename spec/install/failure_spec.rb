@@ -46,6 +46,44 @@ In Gemfile:
 
         expect(default_bundle_path("cache", "a-1.0.gem")).not_to exist
       end
+
+      it "reports which gem failed instead of asking for a bug report" do
+        install_gemfile <<-G, raise_on_error: false
+          source "https://gem.repo4"
+          gem "a"
+        G
+
+        expect(err).to include("Gem::Package::FormatError: package metadata is missing in #{default_bundle_path("cache", "a-1.0.gem")}")
+        expect(err).to include("An error occurred while installing a (1.0), and Bundler cannot continue.")
+        expect(err).not_to include("ERROR REPORT TEMPLATE")
+      end
+
+      it "reports which gem failed when installing serially" do
+        install_gemfile <<-G, jobs: 1, raise_on_error: false
+          source "https://gem.repo4"
+          gem "a"
+        G
+
+        expect(err).to include("Gem::Package::FormatError: package metadata is missing in #{default_bundle_path("cache", "a-1.0.gem")}")
+        expect(err).to include("An error occurred while installing a (1.0), and Bundler cannot continue.")
+        expect(err).not_to include("ERROR REPORT TEMPLATE")
+      end
+
+      it "reports which gem failed when the invalid .gem is rake" do
+        build_repo4 do
+          build_gem "rake", "99.0"
+        end
+        gem_repo4("gems", "rake-99.0.gem").open("w") {|f| f << "<html></html>" }
+
+        install_gemfile <<-G, raise_on_error: false
+          source "https://gem.repo4"
+          gem "rake"
+        G
+
+        expect(err).to include("Gem::Package::FormatError: package metadata is missing in #{default_bundle_path("cache", "rake-99.0.gem")}")
+        expect(err).to include("An error occurred while installing rake (99.0), and Bundler cannot continue.")
+        expect(err).not_to include("ERROR REPORT TEMPLATE")
+      end
     end
   end
 
