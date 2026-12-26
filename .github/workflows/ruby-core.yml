@@ -22,7 +22,7 @@ jobs:
       fail-fast: false
       matrix:
         target: [Rubygems, Bundler]
-        branch: [ruby_3_4, ruby_4_0, master]
+        branch: [ruby_3_4, ruby_4_0, ruby_4_1]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -99,8 +99,8 @@ jobs:
         working-directory: ruby/ruby
         if: steps.build.outcome == 'success' && matrix.target == 'Bundler'
 
-  ruby_core_master:
-    name: ${{ matrix.suite.name }} on a ruby-core master build${{ matrix.box && ' (RUBY_BOX=1)' || '' }}
+  ruby_core_4_1:
+    name: ${{ matrix.suite.name }} on a ruby-core ruby_4_1 build${{ matrix.box && ' (RUBY_BOX=1)' || '' }}
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -114,7 +114,7 @@ jobs:
         with:
           repository: ruby/ruby
           path: ruby/ruby
-          ref: master
+          ref: ruby_4_1
           persist-credentials: false
       - uses: ruby/setup-ruby@14594264cd68ce8a2345dd349bc3d138a4ef85c8 # v1.327.0
         with:
@@ -138,7 +138,7 @@ jobs:
         working-directory: ruby/ruby
         continue-on-error: true
       - name: Skip tests when ruby/ruby does not build
-        run: echo "::warning::ruby/ruby master failed to build, so the tests were skipped"
+        run: echo "::warning::ruby/ruby ruby_4_1 failed to build, so the tests were skipped"
         if: steps.build.outcome == 'failure'
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -169,7 +169,7 @@ jobs:
 
     needs:
       - ruby_core
-      - ruby_core_master
+      - ruby_core_4_1
 
     runs-on: ubuntu-latest
 
