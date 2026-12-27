@@ -249,7 +249,7 @@ RSpec.describe Bundler::Source::Git::GitProxy do
           end
         end
 
-        expect(ui.messages(:warn)).to include(a_string_starting_with("Retrying `git clone"))
+        expect(ui.messages(:warn).any? {|m| m.start_with?("Retrying `git clone") }).to be(true)
         expect(ui.messages(:warn).join).not_to include("s3cr3t")
       end
 
@@ -264,7 +264,7 @@ RSpec.describe Bundler::Source::Git::GitProxy do
             end
           end
 
-          expect(ui.messages(:warn)).to include(a_string_starting_with("Retrying `git clone"))
+          expect(ui.messages(:warn).any? {|m| m.start_with?("Retrying `git clone") }).to be(true)
           expect(ui.messages(:warn).join).not_to include("s3cr3t")
         end
       end
@@ -307,7 +307,7 @@ RSpec.describe Bundler::Source::Git::GitProxy do
           end
         end
 
-        expect(commands).to include(a_string_including("clone --bare"))
+        expect(commands.any? {|c| c.include?("clone --bare") }).to be(true)
         expect(commands.join).not_to include(secret)
         expect(commands.join).to include(redacted_uri)
       end
@@ -756,7 +756,8 @@ RSpec.describe Bundler::Source::Git::GitProxy do
         it "skips sparse checkout and warns" do
           simulate_git_version("2.20.0")
           ui = record_ui { git_proxy.send(:setup_sparse_checkout, destination) }
-          expect(ui.calls(:warn)).to match([[/doesn't support sparse-checkout/]])
+          expect(ui.calls(:warn).map(&:size)).to eq([1])
+          expect(ui.calls(:warn)[0][0]).to match(/doesn't support sparse-checkout/)
           expect(git_commands(ui)).to eq([])
         end
       end
