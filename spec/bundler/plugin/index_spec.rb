@@ -147,19 +147,16 @@ RSpec.describe Bundler::Plugin::Index do
     end
 
     context "that are not registered" do
-      let(:file) { double("index-file") }
-
       before do
         index.hook_plugins("not-there")
-        allow(File).to receive(:open).and_yield(file)
       end
 
       it "should not save it with next registered hook" do
-        expect(file).to receive(:puts) do |content|
-          expect(content).not_to include("not-there")
-        end
-
         index.register_plugin("aplugin", lib_path("aplugin").to_s, lib_path("aplugin").join("lib").to_s, [], [], [])
+
+        content = index.index_file.read
+        expect(content).to include("aplugin")
+        expect(content).not_to include("not-there")
       end
     end
   end
