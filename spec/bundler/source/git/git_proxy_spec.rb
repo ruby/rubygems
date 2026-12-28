@@ -371,6 +371,38 @@ RSpec.describe Bundler::Source::Git::GitProxy do
       expect(origin_url).to eq(uri)
     end
 
+    context "when a cache with the whole history became shallow" do
+      it "doesn't copy the history" do
+        old_revision = remote.ref_for("HEAD")
+        update_git "foo"
+        FileUtils.rm_rf(path)
+        git "clone --bare #{file_uri_for(remote.path)} #{path}", tmp
+        update_git "foo"
+        revision = remote.ref_for("HEAD")
+
+        git_proxy = described_class.new(path, uri, options, revision)
+        git_proxy.checkout
+        git_proxy.copy_to(destination)
+
+        expect(git("rev-parse HEAD", destination).strip).to eq(revision)
+        expect(git("cat-file --batch-all-objects --batch-check", destination)).not_to include(old_revision)
+      end
+    end
+
+    context "when the cache was cloned for another ref" do
+      it "keeps the pinned tag, which a gemspec may read" do
+        update_git "foo"
+        git "tag v1", remote.path
+
+        git_proxy = described_class.new(path, uri, "tag" => "v1")
+        git_proxy.checkout
+        git_proxy.revision
+        git_proxy.copy_to(destination)
+
+        expect(git("describe --tags --exact-match", destination).strip).to eq("v1")
+      end
+    end
+
     context "with sparse_checkout option" do
       let(:options) { { "sparse_checkout" => ["packages/foo"] } }
 
@@ -378,7 +410,7 @@ RSpec.describe Bundler::Source::Git::GitProxy do
         ui = record_ui { git_proxy.copy_to(destination) }
 
         clones = git_commands(ui).select {|command| command.first == "clone" }
-        expect(clones).to eq([["clone", "--no-checkout", "--quiet", path.to_s, destination.to_s]])
+        expect(clones).to eq([["clone", "--no-checkout", "--quiet", "--no-local", "--no-single-branch", "--depth", "1", path.to_s, destination.to_s]])
         expect(destination.join("packages/foo/foo.rb")).to exist
         expect(destination.join("lib")).not_to exist
       end
@@ -571,7 +603,7 @@ RSpec.describe Bundler::Source::Git::GitProxy do
 
       before do
         described_class.new(path, uri).checkout
-        2.times { update_git "foo" }
+        update_git "foo"
       end
 
       it "fetches only a locked revision that it doesn't have" do
