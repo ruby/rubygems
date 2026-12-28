@@ -309,11 +309,30 @@ RSpec.describe Bundler::GemHelper do
           end
 
           it "uses Kernel.system" do
-            cmd = gem_bin.shellsplit
-            expect(Kernel).to receive(:system).with(*cmd, "push", app_gem_path.to_s, "--host", "http://example.org").and_return(true)
+            fake_gem = tmp("fake_gem.rb")
+            fake_gem.write(<<~RUBY)
+              if ARGV.first == "push"
+                puts ARGV
+              else
+                require "rubygems/gem_runner"
+                Gem::GemRunner.new.run(ARGV)
+              end
+            RUBY
+            ENV["GEM_COMMAND"] = "#{Gem.ruby} #{fake_gem}"
 
-            ui = record_ui { Rake.application["release"].invoke }
+            # The output of `gem push` can be a prompt, so it must reach the
+            # stdout of this process
+            ui = nil
+            stdout = $stdout.dup
+            File.open(tmp("stdout"), "w") do |file|
+              $stdout.reopen(file)
+              ui = record_ui { Rake.application["release"].invoke }
+            ensure
+              $stdout.reopen(stdout)
+            end
+
             expect(ui.calls(:confirm)).to eq(release_messages + [["Pushed #{app_name} #{app_version} to http://example.org"]])
+            expect(tmp("stdout").readlines(chomp: true)).to eq(["push", app_gem_path.to_s, "--host", "http://example.org"])
           end
 
           it "also works when releasing from an ambiguous reference" do
