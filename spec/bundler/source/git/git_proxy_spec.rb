@@ -547,11 +547,42 @@ RSpec.describe Bundler::Source::Git::GitProxy do
         expect(git_commands(ui)).to eq([[*base_clone_args, "--", uri, path.to_s]])
         expect(git_proxy.revision).to eq(remote.ref_for("HEAD"))
       end
+
+      context "with a locked revision that is behind HEAD" do
+        let(:revision) { remote.ref_for("HEAD") }
+
+        before do
+          update_git "foo"
+          revision
+          update_git "foo"
+        end
+
+        it "fetches only the locked revision, not the whole history" do
+          ui = record_ui { git_proxy.checkout }
+
+          expect(git_commands(ui)).to include([*base_fetch_args, "--", uri, "#{revision}:refs/#{revision}-sha"])
+          expect(git("rev-list --count refs/#{revision}-sha", path).strip).to eq("1")
+        end
+      end
+    end
+
+    context "when the repository is a shallow clone" do
+      let(:revision) { remote.ref_for("HEAD") }
+
+      before do
+        described_class.new(path, uri).checkout
+        2.times { update_git "foo" }
+      end
+
+      it "fetches only a locked revision that it doesn't have" do
+        ui = record_ui { git_proxy.checkout }
+
+        expect(git_commands(ui)).to include([*base_fetch_args, "--", uri, "#{revision}:refs/#{revision}-sha"])
+        expect(git("rev-list --count refs/#{revision}-sha", path).strip).to eq("1")
+      end
     end
 
     context "when the repository is cloned" do
-      # A clone made by Bundler itself is shallow, and moving that one to another
-      # revision fetches with --unshallow.
       before { git "clone --bare #{file_uri_for(remote.path)} #{path}", tmp }
 
       context "with a locked revision" do

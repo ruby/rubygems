@@ -256,13 +256,15 @@ module Bundler
         end
 
         def clone_needs_unshallow?
-          return false unless path.join("shallow").exist?
-          return true unless shallow?
+          shallow_clone? && !shallow?
+        end
 
-          @revision && @revision != head_revision
+        def shallow_clone?
+          path.join("shallow").exist?
         end
 
         def extra_ref
+          return true if shallow_clone? && @revision && @revision != head_revision
           return false if not_pinned?
           return true if shallow?
 
