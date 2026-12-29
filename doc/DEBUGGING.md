@@ -91,7 +91,7 @@ If you have a very specific scenario you want to test (maybe an example that fai
 Run the test suite in parallel if you haven't already.
 
 ```bash
-bin/parallel_rspec
+bin/test-unit spec
 ```
 
 Then you'll find built gems in the `tmp` directory, e.g. `tmp/2.1/gems/remote1/`. The first number is `test_env_version` in `spec/support/path.rb`, and the second is the number of the parallel worker.

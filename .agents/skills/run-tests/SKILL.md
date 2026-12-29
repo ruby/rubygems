@@ -1,6 +1,6 @@
 ---
 name: run-tests
-description: Reproduce RubyGems and Bundler behavior from this checkout in isolation, and run its tests and linters. Use before running bin/rake test, bin/test-unit or bin/rspec, when trying a command from a bug report, and when a test fails for an unclear reason.
+description: Reproduce RubyGems and Bundler behavior from this checkout in isolation, and run its tests and linters. Use before running bin/rake test, bin/rake spec or bin/test-unit, when trying a command from a bug report, and when a test fails for an unclear reason.
 ---
 
 # Run tests
@@ -37,8 +37,8 @@ ruby -I "$repo/lib" "$repo/exe/bundle" install
 | --- | --- |
 | One RubyGems test file | `bin/test-unit test/rubygems/test_deprecate.rb` |
 | One RubyGems test | `bin/test-unit test/rubygems/test_deprecate.rb -n /test_default/` |
-| One Bundler spec file | `bin/rspec spec/commands/update_spec.rb` |
-| Several Bundler spec files | `bin/parallel_rspec spec/install` |
+| One Bundler spec file | `bin/test-unit spec/commands/update_spec.rb` |
+| Several Bundler spec files, in parallel | `bin/test-unit spec/install` |
 | Style | `bin/rake rubocop` |
 | Repository checks | `bin/rake quality:check` |
 | All linters of CI | `bin/rake lint` |
