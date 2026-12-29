@@ -88,6 +88,10 @@ jobs:
           ruby tool/sync_default_gems.rb rubygems
           mv spec/bundler/support/bundle spec/bin/bundle 2>/dev/null || true
         working-directory: ruby/ruby
+      - name: Sync bin/rspec, which the sync tool of ruby_3_4 does not copy
+        run: sed 's|\.\./spec|../bundler|' ../../rubygems/rubygems/bin/rspec > spec/bin/rspec
+        working-directory: ruby/ruby
+        if: matrix.branch == 'ruby_3_4'
       - name: List failed tests as annotations
         run: echo "::add-matcher::${RUBYGEMS_PATH}/.github/problem-matchers/tests.json"
         env:

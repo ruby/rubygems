@@ -45,7 +45,7 @@ ruby -I "$repo/lib" "$repo/exe/bundle" install
 
 - A name, tag or file glob that matches nothing fails the run. Still read the number of tests that ran, because a pattern can match fewer tests than you meant, and a RubyGems test file that defines no tests on the current platform passes.
 - `bin/rake test TEST=<file>` takes one path or one glob. Write `TESTOPTS=--name=/pattern/`, because `-n /pattern/` is split at the space.
-- RSpec ignores the exclusion filters when you pass `-e`. An example tagged `rubygems:` or `realworld:` then runs even where it should be skipped.
+- The specs run on test-unit, not on RSpec. `-e` and `--only-failures` do not exist. Use `-n /pattern/` or `<file>:<line>`.
 - Before starting a Bundler spec, make sure that no other spec process uses this checkout. Do not edit `lib/` or `spec/` while one runs, because each example loads `lib/` again in child processes.
 - Run the related file first and a wider set once at the end.
 - `codespell`, which `bin/rake lint` runs, also checks strings in tests.
