@@ -4,7 +4,7 @@
       "owner": "bundler-spec",
       "pattern": [
         {
-          "regexp": "^bin/rspec (([^:]+)(?::(\\d+))? # .+)$",
+          "regexp": "^(?:bin/test-unit |make test-bundler BUNDLER_SPECS=)(([^:]+)(?::(\\d+))? # .+)$",
           "message": 1,
           "file": 2,
           "line": 3
