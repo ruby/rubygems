@@ -1,10 +1,10 @@
 {
   "problemMatcher": [
     {
-      "owner": "rspec",
+      "owner": "bundler-spec",
       "pattern": [
         {
-          "regexp": "^rspec ('?\\./([^':\\[]+)(?::(\\d+))?.* # .+)$",
+          "regexp": "^bin/rspec (([^:]+)(?::(\\d+))? # .+)$",
           "message": 1,
           "file": 2,
           "line": 3

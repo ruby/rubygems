@@ -35,7 +35,7 @@ To run Bundler commands like `bundle install` from your local copy:
 
 ## Running Tests
 
-RubyGems uses [test-unit](https://github.com/test-unit/test-unit) and Bundler uses [RSpec](https://rspec.info/). Each has its own test commands.
+RubyGems and Bundler use [test-unit](https://github.com/test-unit/test-unit). Each has its own test commands.
 
 ### RubyGems Tests (test-unit)
 
@@ -51,7 +51,9 @@ To run a specific test method named `test_default`:
 
     bin/test-unit test/rubygems/test_deprecate.rb -n /test_default/
 
-### Bundler Tests (RSpec)
+### Bundler Tests (test-unit)
+
+The specs in `spec/` start with `Bundler::TestCase.describe` and are written in the syntax of RSpec. `spec/support/example_group.rb` and `spec/support/expect.rb` provide the parts of it that the specs use. An example can also use the assertions of test-unit, such as `assert_equal`.
 
 To run all Bundler specs (both regular and realworld):
 
@@ -62,6 +64,11 @@ This runs `spec:regular` and `spec:realworld`. The full suite takes 20-30 minute
 To run an individual spec file:
 
     bin/rspec spec/install/gems/standalone_spec.rb
+
+To run the example or the group at a line, or the examples with a matching name:
+
+    bin/rspec spec/install/gems/standalone_spec.rb:122
+    bin/rspec spec/install/gems/standalone_spec.rb -n /git/
 
 To run multiple spec files or long-running specs in parallel:
 
