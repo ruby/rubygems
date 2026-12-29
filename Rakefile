@@ -55,7 +55,7 @@ end
 
 desc "Update RSpec related gems"
 task :update_rspec_deps do |_, _args|
-  Spec::Rubygems.dev_bundle "update", "rspec-core", "rspec-expectations"
+  Spec::Rubygems.dev_bundle "update", "rspec-core"
   Spec::Rubygems.dev_bundle "lock", "--update", "rspec-core", "rspec-expectations", "rspec-mocks", gemfile: "tool/bundler/rubocop_gems.rb"
   Spec::Rubygems.dev_bundle "lock", "--update", "rspec-core", "rspec-expectations", "rspec-mocks", gemfile: "tool/bundler/standard_gems.rb"
 end
