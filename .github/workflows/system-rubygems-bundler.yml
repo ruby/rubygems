@@ -7,8 +7,7 @@ on:
       - exe/**
       - bundler.gemspec
       - spec/**
-      - bin/rspec
-      - bin/parallel_rspec
+      - bin/test-unit
       - .github/workflows/system-rubygems-bundler.yml
 
   push:
@@ -53,7 +52,7 @@ jobs:
         run: echo "::add-matcher::.github/problem-matchers/tests.json"
       - name: Run Test
         run: |
-          bin/parallel_rspec
+          bin/test-unit spec
         env:
           RGV: system
       - name: Save system RubyGems version to ENV

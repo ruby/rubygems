@@ -25,7 +25,7 @@ Do not edit `CHANGELOG.md`. It is generated from pull request titles and labels.
 1. Edit the `.ronn` file.
 2. Run `bin/rake man:set_current_date man:build`, and commit the generated page together with the source.
 3. Check that `git status` lists only the pages you meant to change.
-4. Run `bin/rspec spec/commands/help_spec.rb` and `bin/rake quality:check`.
+4. Run `bin/test-unit spec/commands/help_spec.rb` and `bin/rake quality:check`.
 
 - A new setting must be in the list of available keys in `bundle-config.1.ronn`, in alphabetical order. `quality:check` fails otherwise.
 - `man:build` deletes the generated pages before it writes them. If it fails halfway, restore the missing pages with `git checkout` and try again.

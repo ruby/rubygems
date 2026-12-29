@@ -35,7 +35,7 @@ To run Bundler commands like `bundle install` from your local copy:
 
 ## Running Tests
 
-RubyGems and Bundler use [test-unit](https://github.com/test-unit/test-unit). Each has its own test commands.
+RubyGems and Bundler use [test-unit](https://github.com/test-unit/test-unit). `bin/test-unit` runs the test files of both, and each has its own rake tasks.
 
 ### RubyGems Tests (test-unit)
 
@@ -63,16 +63,18 @@ This runs `spec:regular` and `spec:realworld`. The full suite takes 20-30 minute
 
 To run an individual spec file:
 
-    bin/rspec spec/install/gems/standalone_spec.rb
+    bin/test-unit spec/install/gems/standalone_spec.rb
 
 To run the example or the group at a line, or the examples with a matching name:
 
-    bin/rspec spec/install/gems/standalone_spec.rb:122
-    bin/rspec spec/install/gems/standalone_spec.rb -n /git/
+    bin/test-unit spec/install/gems/standalone_spec.rb:122
+    bin/test-unit spec/install/gems/standalone_spec.rb -n /git/
 
-To run multiple spec files or long-running specs in parallel:
+More than one spec file or a directory runs in parallel, with a process for each file:
 
-    bin/parallel_rspec spec/install
+    bin/test-unit spec/install
+
+`--n-workers=N` sets the number of processes, and `--no-parallel` runs all of them in one process.
 
 For realworld higher level specs (also run in CI):
 
@@ -82,15 +84,15 @@ For realworld higher level specs (also run in CI):
 
 Bundler's test suite runs against the RubyGems version selected by the `RGV` environment variable. It defaults to `.`, the RubyGems in this repository, so no setup is needed for the usual case of developing Bundler and RubyGems together:
 
-    bin/parallel_rspec
+    bin/test-unit spec
 
 To run the `bundle` commands of the specs on the RubyGems shipped with your Ruby, as the system-rubygems-bundler CI job does:
 
-    RGV=system bin/parallel_rspec
+    RGV=system bin/test-unit spec
 
 You can also name a RubyGems tag. It must be a version that your Ruby and Bundler support, and `required_rubygems_version` in `bundler.gemspec` is the oldest one:
 
-    RGV=v4.0.0 bin/parallel_rspec
+    RGV=v4.0.0 bin/test-unit spec
 
 ## Code Style and Quality
 

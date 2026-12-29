@@ -713,7 +713,7 @@ end
 
 desc "Run specs"
 task :spec do
-  sh("bin/rspec")
+  sh("bin/test-unit spec --no-parallel")
 end
 
 namespace :dev do
@@ -747,18 +747,18 @@ namespace :spec do
 
   desc "Run the regular spec suite"
   task :regular do
-    sh("bin/parallel_rspec")
+    sh("bin/test-unit spec")
   end
 
   desc "Run the real-world spec suite"
   task :realworld do
-    sh("BUNDLER_SPEC_PRE_RECORDED=1 bin/rspec --tag realworld")
+    sh("BUNDLER_SPEC_PRE_RECORDED=1 bin/test-unit spec --no-parallel --tag realworld")
   end
 
   namespace :realworld do
     desc "Re-record cassettes for the realworld specs"
     task :record do
-      sh("rm -rf spec/support/artifice/vcr_cassettes && bin/rspec --tag realworld")
+      sh("rm -rf spec/support/artifice/vcr_cassettes && bin/test-unit spec --no-parallel --tag realworld")
     end
 
     task :check_unused_cassettes do

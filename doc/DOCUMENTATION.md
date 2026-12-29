@@ -110,6 +110,6 @@ The [Bundler command reference](https://guides.rubygems.org/command-reference/bu
 We have tests for our documentation! The most important test file to run before you make your pull request is the one for the `help` command and another for documentation quality.
 
 ```
-$ bin/rspec spec/commands/help_spec.rb
+$ bin/test-unit spec/commands/help_spec.rb
 $ bin/rake quality:check
 ```

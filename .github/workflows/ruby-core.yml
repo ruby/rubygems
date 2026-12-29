@@ -67,6 +67,7 @@ jobs:
         run: |
           sed -i 's|/bundler/spec"|/spec"|g' tool/sync_default_gems.rb
           sed -i 's|/bundler/bin/|/bin/|g' tool/sync_default_gems.rb
+          sed -i 's|bin/parallel_rspec|bin/test-unit|g' tool/sync_default_gems.rb
           sed -i 's|upstream}/bundler/lib/|upstream}/lib/|g' tool/sync_default_gems.rb
           sed -i 's|upstream}/bundler/exe/|upstream}/exe/|g' tool/sync_default_gems.rb
           sed -i 's|upstream}/bundler/bundler.gemspec|upstream}/bundler.gemspec|g' tool/sync_default_gems.rb
@@ -75,6 +76,7 @@ jobs:
       - name: Adjust sync tool for the legacy Bundler layout (ruby_4_0)
         run: |
           sed -i 's|\["bundler/spec", "spec/bundler"\]|["spec", "spec/bundler"]|' tool/sync_default_gems.rb
+          sed -i 's|"parallel_rspec", "rspec"|"test-unit"|' tool/sync_default_gems.rb
           sed -i 's|\["bundler/bin/#{binstub}", "spec/bin/#{binstub}"\]|["bin/#{binstub}", "spec/bin/#{binstub}"]|' tool/sync_default_gems.rb
           sed -i 's|\["bundler/lib/bundler.rb", "lib/bundler.rb"\]|["lib/bundler.rb", "lib/bundler.rb"]|' tool/sync_default_gems.rb
           sed -i 's|\["bundler/lib/bundler", "lib/bundler"\]|["lib/bundler", "lib/bundler"]|' tool/sync_default_gems.rb
@@ -88,10 +90,10 @@ jobs:
           ruby tool/sync_default_gems.rb rubygems
           mv spec/bundler/support/bundle spec/bin/bundle 2>/dev/null || true
         working-directory: ruby/ruby
-      - name: Sync bin/rspec, which the sync tool of ruby_3_4 does not copy
-        run: sed 's|\.\./spec|../bundler|' ../../rubygems/rubygems/bin/rspec > spec/bin/rspec
+      - name: Call bin/test-unit from the Makefile of the release branches
+        run: sed -i 's|spec/bin/parallel_rspec|spec/bin/test-unit|' common.mk
         working-directory: ruby/ruby
-        if: matrix.branch == 'ruby_3_4'
+        if: matrix.branch != 'master'
       - name: List failed tests as annotations
         run: echo "::add-matcher::${RUBYGEMS_PATH}/.github/problem-matchers/tests.json"
         env:
@@ -103,7 +105,8 @@ jobs:
       - name: Test Bundler
         run: |
           git add .
-          make test-bundler-parallel
+          # The options that the release branches pass by default are for RSpec.
+          make test-bundler-parallel RSPECOPTS= PARALLELRSPECOPTS=
         working-directory: ruby/ruby
         if: steps.build.outcome == 'success' && matrix.target == 'Bundler'
 
