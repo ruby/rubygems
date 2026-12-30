@@ -136,6 +136,8 @@ module Bundler
         end
 
         def copy_to(destination, submodules = false)
+          ref = @commit_ref || (locked_to_full_sha? && @revision)
+
           unless File.exist?(destination.join(".git"))
             begin
               SharedHelpers.filesystem_access(destination.dirname) do |p|
@@ -144,7 +146,10 @@ module Bundler
               SharedHelpers.filesystem_access(destination) do |p|
                 FileUtils.rm_rf(p)
               end
-              git "clone", "--no-checkout", "--quiet", path.to_s, destination.to_s
+              # Git can't hardlink from a shallow cache, so don't copy the history that it may
+              # hold. The fetch below gets the revision. Git ignores --depth without --no-local.
+              clone_args = ref && shallow_clone? ? ["--no-local", "--no-single-branch", *depth_args] : []
+              git "clone", "--no-checkout", "--quiet", *clone_args, path.to_s, destination.to_s
               # The copy is cloned from the local bare cache, which holds no Git LFS
               # objects, so point origin back at the real remote and let git-lfs derive
               # its endpoint from there when checking out. Use the credential-filtered
@@ -162,7 +167,6 @@ module Bundler
 
           setup_sparse_checkout(destination)
 
-          ref = @commit_ref || (locked_to_full_sha? && @revision)
           if ref
             git "config", "uploadpack.allowAnySHA1InWant", "true", dir: path.to_s if @commit_ref.nil? && needs_allow_any_sha1_in_want?
 
@@ -256,13 +260,15 @@ module Bundler
         end
 
         def clone_needs_unshallow?
-          return false unless path.join("shallow").exist?
-          return true unless shallow?
+          shallow_clone? && !shallow?
+        end
 
-          @revision && @revision != head_revision
+        def shallow_clone?
+          path.join("shallow").exist?
         end
 
         def extra_ref
+          return true if shallow_clone? && @revision && @revision != head_revision
           return false if not_pinned?
           return true if shallow?
 

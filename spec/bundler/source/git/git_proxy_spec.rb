@@ -371,6 +371,38 @@ Bundler::TestCase.describe Bundler::Source::Git::GitProxy do
       expect(origin_url).to eq(uri)
     end
 
+    context "when a cache with the whole history became shallow" do
+      it "doesn't copy the history" do
+        old_revision = remote.ref_for("HEAD")
+        update_git "foo"
+        FileUtils.rm_rf(path)
+        git "clone --bare #{file_uri_for(remote.path)} #{path}", tmp
+        update_git "foo"
+        revision = remote.ref_for("HEAD")
+
+        git_proxy = described_class.new(path, uri, options, revision)
+        git_proxy.checkout
+        git_proxy.copy_to(destination)
+
+        expect(git("rev-parse HEAD", destination).strip).to eq(revision)
+        expect(git("cat-file --batch-all-objects --batch-check", destination)).not_to include(old_revision)
+      end
+    end
+
+    context "when the cache was cloned for another ref" do
+      it "keeps the pinned tag, which a gemspec may read" do
+        update_git "foo"
+        git "tag v1", remote.path
+
+        git_proxy = described_class.new(path, uri, "tag" => "v1")
+        git_proxy.checkout
+        git_proxy.revision
+        git_proxy.copy_to(destination)
+
+        expect(git("describe --tags --exact-match", destination).strip).to eq("v1")
+      end
+    end
+
     context "with sparse_checkout option" do
       let(:options) { { "sparse_checkout" => ["packages/foo"] } }
 
@@ -378,7 +410,7 @@ Bundler::TestCase.describe Bundler::Source::Git::GitProxy do
         ui = record_ui { git_proxy.copy_to(destination) }
 
         clones = git_commands(ui).select {|command| command.first == "clone" }
-        expect(clones).to eq([["clone", "--no-checkout", "--quiet", path.to_s, destination.to_s]])
+        expect(clones).to eq([["clone", "--no-checkout", "--quiet", "--no-local", "--no-single-branch", "--depth", "1", path.to_s, destination.to_s]])
         expect(destination.join("packages/foo/foo.rb")).to exist
         expect(destination.join("lib")).not_to exist
       end
@@ -547,11 +579,42 @@ Bundler::TestCase.describe Bundler::Source::Git::GitProxy do
         expect(git_commands(ui)).to eq([[*base_clone_args, "--", uri, path.to_s]])
         expect(git_proxy.revision).to eq(remote.ref_for("HEAD"))
       end
+
+      context "with a locked revision that is behind HEAD" do
+        let(:revision) { remote.ref_for("HEAD") }
+
+        before do
+          update_git "foo"
+          revision
+          update_git "foo"
+        end
+
+        it "fetches only the locked revision, not the whole history" do
+          ui = record_ui { git_proxy.checkout }
+
+          expect(git_commands(ui)).to include([*base_fetch_args, "--", uri, "#{revision}:refs/#{revision}-sha"])
+          expect(git("rev-list --count refs/#{revision}-sha", path).strip).to eq("1")
+        end
+      end
+    end
+
+    context "when the repository is a shallow clone" do
+      let(:revision) { remote.ref_for("HEAD") }
+
+      before do
+        described_class.new(path, uri).checkout
+        update_git "foo"
+      end
+
+      it "fetches only a locked revision that it doesn't have" do
+        ui = record_ui { git_proxy.checkout }
+
+        expect(git_commands(ui)).to include([*base_fetch_args, "--", uri, "#{revision}:refs/#{revision}-sha"])
+        expect(git("rev-list --count refs/#{revision}-sha", path).strip).to eq("1")
+      end
     end
 
     context "when the repository is cloned" do
-      # A clone made by Bundler itself is shallow, and moving that one to another
-      # revision fetches with --unshallow.
       before { git "clone --bare #{file_uri_for(remote.path)} #{path}", tmp }
 
       context "with a locked revision" do
