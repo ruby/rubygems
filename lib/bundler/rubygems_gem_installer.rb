@@ -71,6 +71,65 @@ module Bundler
       spec
     end
 
+    # On Linux, threads that extract gems at once mostly compete for the GVL, so
+    # one thread extracts at a time. Once that turns out to wait for a slow file
+    # system, all threads extract in parallel, which is always faster on macOS
+    # and Windows.
+    class ExtractionLock
+      MINIMUM_TIME = 0.1
+      # About 1.0 on a fast disk, and less than 0.8 when creating a file takes
+      # 0.05 ms longer.
+      BUSY_RATIO = 0.8
+
+      def initialize
+        @mutex = Mutex.new
+        @cpu_time = @wall_time = 0.0
+        @parallel = false
+      end
+
+      def synchronize(&block)
+        unless @parallel
+          @mutex.synchronize do
+            # It may have changed while this thread waited for its turn.
+            return measure(&block) unless @parallel
+          end
+        end
+
+        yield
+      end
+
+      private
+
+      def measure
+        cpu_start, wall_start = clocks
+        result = yield
+        cpu_end, wall_end = clocks
+
+        wall_time = wall_end - wall_start
+        # Other threads can use the CPU at the same time, such as for downloads.
+        @cpu_time += [cpu_end - cpu_start, wall_time].min
+        @wall_time += wall_time
+        @parallel = @wall_time > MINIMUM_TIME && @cpu_time < @wall_time * BUSY_RATIO
+
+        result
+      end
+
+      # The CPU time of the process, because that of the thread also stands still
+      # while it waits for the GVL. Unlike CLOCK_PROCESS_CPUTIME_ID, this clock
+      # works on every kernel.
+      def clocks
+        [Process.clock_gettime(:GETRUSAGE_BASED_CLOCK_PROCESS_CPUTIME_ID), Process.clock_gettime(Process::CLOCK_MONOTONIC)]
+      end
+    end
+
+    if RUBY_ENGINE == "ruby" && RUBY_PLATFORM.include?("linux")
+      EXTRACTION_LOCK = ExtractionLock.new
+
+      def extract_files
+        EXTRACTION_LOCK.synchronize { super }
+      end
+    end
+
     if Bundler.rubygems.provides?("< 3.5")
       def pre_install_checks
         super
