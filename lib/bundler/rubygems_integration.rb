@@ -384,8 +384,16 @@ module Bundler
       uri = Bundler.settings.mirror_for(uri)
       redacted_uri = Gem::Uri.redact(uri)
 
+      # The name, version and platform come from the remote index and are not
+      # otherwise validated on the dependency API and full index code paths, so
+      # refuse anything that would escape the cache directory or collide with
+      # another gem's cache file when used as a path component.
+      gem_file_name = spec.file_name
+      if File.basename(gem_file_name) != gem_file_name
+        raise SecurityError, "malformed gem file name: #{gem_file_name.inspect}"
+      end
+
       Bundler::Retry.new("download gem from #{redacted_uri}").attempts do
-        gem_file_name = spec.file_name
         local_gem_path = File.join cache_dir, gem_file_name
         return if File.exist? local_gem_path
 
