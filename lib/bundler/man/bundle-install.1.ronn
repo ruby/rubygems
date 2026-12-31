@@ -105,7 +105,9 @@ update process below under [CONSERVATIVE UPDATING][].
   runtime. A space separated list of groups to install can be specified.
   Bundler creates a directory named `bundle` and installs the bundle there. It
   also generates a `bundle/bundler/setup.rb` file to replace Bundler's own setup
-  in the manner required.
+  in the manner required. Other Bundler commands, such as `bundle list` or
+  `bundle binstubs --standalone`, only use this directory if the `path` setting
+  points to it, for example after `bundle config set --local path bundle`.
 
 * `--trust-policy=TRUST-POLICY`:
   Apply the Rubygems security policy <policy>, where policy is one of

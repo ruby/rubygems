@@ -61,6 +61,9 @@ module Bundler
       else
         relative_path = Bundler.configured_bundle_path.base_path_relative_to_pwd
         Bundler.ui.confirm "Bundled gems are installed into `#{relative_path}`"
+        if @standalone_path_implied
+          Bundler.ui.confirm "To use this bundle with other Bundler commands, run `bundle config set --local path bundle`"
+        end
       end
 
       Bundler::CLI::Common.output_post_install_messages installer.post_install_messages
@@ -109,6 +112,7 @@ module Bundler
     def normalize_settings
       if options["standalone"] && Bundler.settings[:path].nil? && !options["local"]
         Bundler.settings.set_command_option :path, "bundle"
+        @standalone_path_implied = true
       end
 
       Bundler.settings.set_command_option_if_given :shebang, options["shebang"]
