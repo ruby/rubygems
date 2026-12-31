@@ -4,6 +4,7 @@ require "stringio"
 require "timeout"
 require_relative "command_execution"
 require_relative "path"
+require_relative "stubs"
 
 module Spec
   # Runs `bundle` inside the test process, which saves booting Ruby and Bundler
@@ -28,7 +29,7 @@ module Spec
         super
       end
 
-      # Ctrl-C has to reach RSpec, not only the running command.
+      # Ctrl-C has to reach the test process, not only the running command.
       def trap(signal, ...)
         return "DEFAULT" if InProcess.running? && signal.to_s.delete_prefix("SIG") == "INT"
         super
@@ -54,7 +55,8 @@ module Spec
 
     def sys_exec(cmd, options = {}, &block)
       prefix = "#{Gem.ruby} #{installed_bindir.join("bundle")} "
-      return super if block || @subprocess || stubs? || !cmd.start_with?(prefix)
+      # A command must not see what the example stubs.
+      return super if block || @subprocess || Stubs.any? || !cmd.start_with?(prefix)
 
       args = cmd.delete_prefix(prefix).shellsplit
       env = options[:env] || {}
@@ -66,14 +68,6 @@ module Spec
 
       command_executions << execution
       execution.stdout
-    end
-
-    private
-
-    # A command must not see what the example stubs.
-    def stubs?
-      space = RSpec::Mocks.space
-      space.proxies.any? || space.any_instance_recorders.any?
     end
 
     class << self

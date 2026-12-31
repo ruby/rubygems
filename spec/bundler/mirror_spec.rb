@@ -2,7 +2,7 @@
 
 require "bundler/mirror"
 
-RSpec.describe Bundler::Settings::Mirror do
+Bundler::TestCase.describe Bundler::Settings::Mirror do
   let(:mirror) { Bundler::Settings::Mirror.new }
 
   # Stands in for Bundler::Settings::TCPSocketProbe, and keeps the mirrors that
@@ -147,7 +147,7 @@ RSpec.describe Bundler::Settings::Mirror do
   end
 end
 
-RSpec.describe Bundler::Settings::Mirrors do
+Bundler::TestCase.describe Bundler::Settings::Mirrors do
   let(:localhost_uri) { Gem::URI("http://localhost:9292") }
 
   # Stands in for Bundler::Settings::TCPSocketProbe.
@@ -345,7 +345,7 @@ RSpec.describe Bundler::Settings::Mirrors do
   end
 end
 
-RSpec.describe Bundler::Settings::TCPSocketProbe do
+Bundler::TestCase.describe Bundler::Settings::TCPSocketProbe do
   let(:probe) { Bundler::Settings::TCPSocketProbe.new }
 
   context "with a listening TCP Server" do
@@ -383,7 +383,9 @@ RSpec.describe Bundler::Settings::TCPSocketProbe do
     let(:mirror) { Bundler::Settings::Mirror.new("http://127.0.0.1:9292", 1) }
 
     it "probes falsey instead of raising" do
-      allow_any_instance_of(Socket).to receive(:connect_nonblock).and_raise(Errno::EHOSTUNREACH)
+      socket = Socket.new(:INET, :STREAM)
+      stub!(socket, :connect_nonblock) { raise Errno::EHOSTUNREACH }
+      stub!(Socket, :new, socket)
       expect(probe.replies?(mirror)).to be_falsey
     end
   end
@@ -392,13 +394,13 @@ RSpec.describe Bundler::Settings::TCPSocketProbe do
     let(:mirror) { Bundler::Settings::Mirror.new("http://mirror.example:9292", 1) }
 
     it "probes falsey instead of raising" do
-      allow(Socket).to receive(:getaddrinfo).and_raise(SocketError, "getaddrinfo: nodename nor servname provided, or not known")
+      stub!(Socket, :getaddrinfo) { raise SocketError, "getaddrinfo: nodename nor servname provided, or not known" }
       expect(probe.replies?(mirror)).to be_falsey
     end
   end
 end
 
-RSpec.describe Bundler::MirrorSockets do
+Bundler::TestCase.describe Bundler::MirrorSockets do
   def probed_addresses(uri)
     addresses = []
     Bundler::MirrorSockets.new(Bundler::Settings::Mirror.new(uri, 1)).any? do |_socket, address, _timeout|

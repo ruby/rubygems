@@ -5,7 +5,7 @@ require "bundler/cli/doctor"
 require "bundler/cli/doctor/ssl"
 require_relative "../support/artifice/helpers/artifice"
 
-RSpec.describe "bundle doctor ssl" do
+Bundler::TestCase.describe "bundle doctor ssl" do
   before(:each) do
     require_relative "../support/artifice/helpers/endpoint"
 
@@ -32,7 +32,7 @@ RSpec.describe "bundle doctor ssl" do
   context "when a diagnostic fails" do
     it "prints the diagnostic when openssl can't be loaded" do
       subject = Bundler::CLI::Doctor::SSL.new({})
-      allow(subject).to receive(:require).with("openssl").and_raise(LoadError)
+      stub!(subject, :require) {|path| path == "openssl" ? raise(LoadError) : require(path) }
 
       expected_err = <<~MSG
         Oh no! Your Ruby doesn't have OpenSSL, so it can't connect to rubygems.org.

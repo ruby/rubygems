@@ -3,7 +3,7 @@
 # load CompactIndexClient upfront to prevent thread safety issues during parallel specs
 require "rubygems/compact_index_client"
 
-RSpec.describe Bundler::Fetcher::CompactIndex do
+Bundler::TestCase.describe Bundler::Fetcher::CompactIndex do
   let(:downloader) { Bundler::Fetcher::Downloader.new(Bundler::Fetcher::ConnectionPools.new(size: 1, timeout: 1), 5) }
   let(:display_uri) { Gem::URI("http://sampleuri.com") }
   let(:remote)      { Bundler::Source::Rubygems::Remote.new(display_uri) }
@@ -54,12 +54,12 @@ RSpec.describe Bundler::Fetcher::CompactIndex do
 
         context "when FIPS-mode is active" do
           before do
-            allow(OpenSSL::Digest).to receive(:digest).with("MD5", "").
-              and_raise(OpenSSL::Digest::DigestError)
+            @digests = stub!(OpenSSL::Digest, :digest) { raise OpenSSL::Digest::DigestError }
           end
 
           it "returns false" do
             expect(compact_index).to_not be_available
+            expect(@digests).to eq([["MD5", ""]])
           end
         end
 

@@ -3,7 +3,7 @@
 require "bundler"
 require "tmpdir"
 
-RSpec.describe Bundler do
+Bundler::TestCase.describe Bundler do
   describe "#definition" do
     it "leaves the lockfile unset when explicitly passed nil" do
       gemfile 'source "https://rubygems.org"'
@@ -351,7 +351,7 @@ RSpec.describe Bundler do
 
     context "home directory is not set" do
       it "should issue warning and return a temporary user home" do
-        allow(Bundler.rubygems).to receive(:user_home).and_return(nil)
+        stub!(Bundler.rubygems, :user_home, nil)
         expect_temporary_home("Your home directory is not set.")
       end
     end

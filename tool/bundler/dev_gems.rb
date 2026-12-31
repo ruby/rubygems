@@ -7,9 +7,6 @@ gem "test-unit-ruby-core"
 gem "rake", "~> 13.1"
 gem "rb_sys", ">= 0.9.128"
 
-gem "rspec-core", "~> 3.12"
-gem "rspec-expectations", "~> 3.12"
-gem "rspec-mocks", "~> 3.12"
 gem "simplecov", "~> 1.1"
 
 group :doc do

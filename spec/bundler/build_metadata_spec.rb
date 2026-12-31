@@ -3,9 +3,9 @@
 require "bundler"
 require "bundler/build_metadata"
 
-RSpec.describe Bundler::BuildMetadata do
+Bundler::TestCase.describe Bundler::BuildMetadata do
   before do
-    allow(Time).to receive(:now).and_return(Time.at(0))
+    stub!(Time, :now, Time.at(0))
     Bundler::BuildMetadata.instance_variable_set(:@timestamp, nil)
   end
 

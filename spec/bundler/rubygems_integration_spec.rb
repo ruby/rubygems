@@ -2,7 +2,7 @@
 
 require "bundler/fetcher/gem_remote_fetcher"
 
-RSpec.describe Bundler::RubygemsIntegration do
+Bundler::TestCase.describe Bundler::RubygemsIntegration do
   context "#add_default_gems_to" do
     let(:bundled) { Gem::Specification.new("in-bundle", "2.0") }
     let(:default_spec) { Gem::Specification.new("not-in-bundle", "1.0") }
@@ -20,7 +20,7 @@ RSpec.describe Bundler::RubygemsIntegration do
     let(:default_stub) { stub.new("not-in-bundle", default_spec, loaded) }
 
     before do
-      allow(Bundler.rubygems).to receive(:default_stubs).and_return([bundled_stub, default_stub])
+      stub!(Bundler.rubygems, :default_stubs, [bundled_stub, default_stub])
     end
 
     it "keeps the bundle's spec and adds default gems the bundle does not have" do

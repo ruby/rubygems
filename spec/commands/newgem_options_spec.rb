@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-RSpec.describe "bundle gem" do
+Bundler::TestCase.describe "bundle gem" do
   def gem_skeleton_assertions
     expect(bundled_app("#{gem_name}/#{gem_name}.gemspec")).to exist
     expect(bundled_app("#{gem_name}/README.md")).to exist
@@ -219,8 +219,6 @@ RSpec.describe "bundle gem" do
   end
 
   shared_examples_for "--no-linter flag" do
-    define_negated_matcher :exclude, :include
-
     before do
       bundle "gem #{gem_name} --no-linter"
     end

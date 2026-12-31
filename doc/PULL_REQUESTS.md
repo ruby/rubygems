@@ -22,8 +22,8 @@ For RubyGems, run the test file of the class you changed:
 
 For Bundler, run the unit specs and the specs of the related command. For a pull request that changes something with `bundle update`, you might run:
 
-      $ bin/rspec spec/bundler
-      $ bin/rspec spec/commands/update_spec.rb
+      $ bin/test-unit spec/bundler
+      $ bin/test-unit spec/commands/update_spec.rb
 
 A bug fix needs a test that fails without the fix. CI runs both suites on every supported platform.
 

@@ -142,23 +142,23 @@ jobs:
         run: echo "::add-matcher::.github/problem-matchers/tests.json"
       - name: Run Test (CRuby)
         run: |
-          bin/parallel_rspec
+          bin/test-unit spec
         if: matrix.ruby.name != 'jruby' && matrix.ruby.name != 'truffleruby' && matrix.os.name != 'Windows' && matrix.os.name != 'macOS-intel'
       - name: Run Test (CRuby on Windows - Shard ${{ matrix.shard }})
         run: |
-          bin/parallel_rspec --tag shard_${{ matrix.shard }}
+          bin/test-unit spec --tag shard_${{ matrix.shard }}
         if: matrix.ruby.name != 'jruby' && matrix.ruby.name != 'truffleruby' && matrix.os.name == 'Windows'
       - name: Run Test (CRuby on macOS Intel - Shard ${{ matrix.shard }})
         run: |
-          bin/parallel_rspec --tag shard_${{ matrix.shard }}
+          bin/test-unit spec --tag shard_${{ matrix.shard }}
         if: matrix.ruby.name != 'jruby' && matrix.ruby.name != 'truffleruby' && matrix.os.name == 'macOS-intel'
       - name: Run Test (JRuby)
         run: |
-          bin/parallel_rspec --tag jruby_only --tag jruby
+          bin/test-unit spec --tag jruby_only --tag jruby
         if: matrix.ruby.name == 'jruby' && matrix.os.name != 'Windows'
       - name: Run Test (TruffleRuby)
         run: |
-          bin/rspec --tag truffleruby_only --tag truffleruby
+          bin/test-unit spec --no-parallel --tag truffleruby_only --tag truffleruby
         if: matrix.ruby.name == 'truffleruby'
       - name: Run a warbler project
         run: |

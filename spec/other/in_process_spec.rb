@@ -2,7 +2,7 @@
 
 require "rubygems/vendored_net_http"
 
-RSpec.describe Spec::InProcess do
+Bundler::TestCase.describe Spec::InProcess do
   before do
     skip "commands always run in a subprocess with another RubyGems" if ENV["BUNDLER_SPEC_SYSTEM_RUBYGEMS_VERSION"]
   end
@@ -91,7 +91,7 @@ RSpec.describe Spec::InProcess do
     with_path_as("") { bundle "install --help" }
     expect(last_command.command).not_to end_with("(in process)")
 
-    allow(Bundler).to receive(:root)
+    stub!(Bundler, :root)
     bundle "install"
     expect(last_command.command).not_to end_with("(in process)")
   end

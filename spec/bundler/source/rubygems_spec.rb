@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-RSpec.describe Bundler::Source::Rubygems do
+Bundler::TestCase.describe Bundler::Source::Rubygems do
   before do
     ENV["BUNDLE_GEMFILE"] = bundled_app_gemfile.to_s
   end
@@ -77,8 +77,9 @@ RSpec.describe Bundler::Source::Rubygems do
     it "compares a source with itself without building its remotes" do
       source = described_class.new("remotes" => ["https://user:pass@gems.example.com/"])
 
-      expect(source).not_to receive(:credless_remotes)
+      calls = stub!(source, :credless_remotes, [])
       expect(source.eql?(source)).to be true
+      expect(calls).to be_empty
     end
   end
 
@@ -109,10 +110,10 @@ RSpec.describe Bundler::Source::Rubygems do
       foo = Gem::Specification.new("foo", "1.0.0")
       bar = Gem::Specification.new("bar", "1.0.0")
 
-      allow(Bundler.rubygems).to receive(:installed_specs).and_return([foo])
+      stub!(Bundler.rubygems, :installed_specs, [foo])
       expect(source.send(:installed_specs).search("bar")).to be_empty
 
-      allow(Bundler.rubygems).to receive(:installed_specs).and_return([foo, bar])
+      stub!(Bundler.rubygems, :installed_specs, [foo, bar])
       expect(source.send(:installed_specs).search("bar")).to be_empty
 
       source.clear_cache
