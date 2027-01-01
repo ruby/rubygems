@@ -78,7 +78,7 @@ module Bundler
       if names.any?
         names.each do |name|
           if index.installed?(name)
-            path = index.plugin_path(name).to_s
+            path = File.expand_path(index.plugin_path(name))
             Bundler.rm_rf(path) if index.installed_in_plugin_root?(name)
             index.unregister_plugin(name)
             Bundler.ui.info "Uninstalled plugin #{name}"

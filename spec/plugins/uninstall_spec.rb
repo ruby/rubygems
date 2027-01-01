@@ -53,6 +53,34 @@ Bundler::TestCase.describe "bundler plugin uninstall" do
     expect(path).to be_a_directory
   end
 
+  describe "when the index has a path that leads out of the plugin root" do
+    let(:plugin_root) { bundled_app(".bundle/plugin") }
+    let(:outside) { tmp("outside") }
+
+    before do
+      gemfile ""
+      FileUtils.mkdir_p plugin_root
+      FileUtils.mkdir_p outside.join("precious")
+    end
+
+    def write_plugin_index(path)
+      File.write plugin_root.join("index"), <<~YAML
+        ---
+        plugin_paths:
+          foo: "#{path}"
+      YAML
+    end
+
+    it "keeps a directory that the path reaches through parent references" do
+      write_plugin_index "#{plugin_root}/../../../outside/precious"
+
+      bundle "plugin uninstall foo"
+      expect(out).to include("Uninstalled plugin foo")
+      plugin_should_not_be_installed("foo")
+      expect(outside.join("precious")).to be_a_directory
+    end
+  end
+
   describe "with --all" do
     it "uninstalls all installed plugins" do
       bundle "plugin install foo kung-foo --source https://gem.repo2"

@@ -151,7 +151,7 @@ module Bundler
       def installed_in_plugin_root?(name)
         return false unless (path = installed?(name))
 
-        path.start_with?("#{Plugin.root}/")
+        contained_in?(File.dirname(File.expand_path(path)), Plugin.root)
       end
 
       private
@@ -235,8 +235,7 @@ module Bundler
         names.uniq
       end
 
-      # Expanded here, not by the caller: what gets stored stays joined, because
-      # #installed_in_plugin_root? matches it against Plugin.root as written.
+      # Expanded here, not by the caller, so that what gets stored stays joined.
       def contained_in?(path, base)
         path = File.expand_path(path)
         base = File.expand_path(base)
