@@ -60,11 +60,11 @@ jobs:
           - { os: { name: Windows, value: windows-2025 }, ruby: { name: ruby-4.1, value: 4.1.0 }, timeout: 150, shard: c }
           - { os: { name: Windows, value: windows-2025 }, ruby: { name: ruby-4.1, value: 4.1.0 }, timeout: 150, shard: d }
 
-          - { os: { name: Ubuntu, value: ubuntu-24.04 }, ruby: { name: jruby, value: jruby-10.1.2.0 } }
-          - { os: { name: macOS, value: macos-26 }, ruby: { name: jruby, value: jruby-10.1.2.0 } }
-          - { os: { name: Windows, value: windows-2025 }, ruby: { name: jruby, value: jruby-10.1.2.0 } }
+          - { os: { name: Ubuntu, value: ubuntu-24.04 }, ruby: { name: jruby, value: jruby-10.1.3.1 } }
+          - { os: { name: macOS, value: macos-26 }, ruby: { name: jruby, value: jruby-10.1.3.1 } }
+          - { os: { name: Windows, value: windows-2025 }, ruby: { name: jruby, value: jruby-10.1.3.1 } }
 
-          - { os: { name: Ubuntu, value: ubuntu-24.04 }, ruby: { name: truffleruby, value: truffleruby-34.0.1 }, timeout: 20 }
+          - { os: { name: Ubuntu, value: ubuntu-24.04 }, ruby: { name: truffleruby, value: truffleruby-40.1.1 }, timeout: 20 }
 
           - { os: { name: Ubuntu, value: ubuntu-24.04 }, ruby: { name: ruby-4.0 (psych), value: 4.0.5 }, use_psych: true }
 
