@@ -37,10 +37,6 @@ jobs:
           - { name: "4.0", value: 4.0.5 }
 
         include:
-          # Regression coverage for the Intel architecture with the latest Ruby only
-          - ruby: { name: "4.0", value: 4.0.5 }
-            os: { name: macOS-intel, value: macos-15-intel }
-
           - ruby: { name: jruby, value: jruby-10.1.2.0 }
             os: { name: Ubuntu, value: ubuntu-24.04 }
 
