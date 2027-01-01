@@ -151,7 +151,10 @@ module Bundler
       def installed_in_plugin_root?(name)
         return false unless (path = installed?(name))
 
-        contained_in?(File.dirname(File.expand_path(path)), Plugin.root)
+        # Only the parent is resolved, because removing a symlink leaves its target alone.
+        contained_in?(File.realpath(File.dirname(File.expand_path(path))), File.realpath(Plugin.root))
+      rescue SystemCallError
+        false
       end
 
       private
