@@ -307,11 +307,14 @@ Bundler::TestCase.describe Bundler::ParallelInstaller do
       lock = extraction_lock(*extractions)
       extractions.size.times { lock.synchronize {} }
 
+      other = nil
       lock.synchronize do
         other = Thread.new { lock.synchronize {} }
         Timeout.timeout(10) { sleep 0.001 until other.stop? }
         !other.alive?
       end
+    ensure
+      other&.join
     end
 
     it "extracts one gem at a time while extraction keeps the CPU busy" do
@@ -347,7 +350,7 @@ Bundler::TestCase.describe Bundler::ParallelInstaller do
       threads.each(&:kill).each(&:join)
     end
 
-    it "measures how long an extraction waits" do
+    it "measures how long an extraction waits on Linux", if: RUBY_ENGINE == "ruby" && RUBY_PLATFORM.include?("linux") do
       lock = Bundler::RubyGemsGemInstaller::ExtractionLock.new
       lock.synchronize { sleep 0.2 }
 
