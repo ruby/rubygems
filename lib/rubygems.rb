@@ -1178,8 +1178,14 @@ An Array (#{env.inspect}) was passed in from #{caller[3]}
   # At most one stub is loaded per gem: a stub in the running Ruby's ABI
   # directory wins over a root stub of the same name, since it was
   # installed specifically for this Ruby.
+  #
+  # Stubs of the gems named in +except+ are skipped, for callers that load
+  # those gems' plugins from somewhere else, such as Bundler for gems from a
+  # path.
 
-  def self.load_plugins
+  def self.load_plugins(except: [])
+    skipped_stubs = except.map {|name| "#{name}_plugin" }
+
     Gem.path.each do |gem_path|
       abi_plugin_dir = File.join(plugindir(gem_path), ruby_abi)
       abi_plugins = Gem::Util.glob_files_in_dir("*#{Gem.plugin_suffix_pattern}", abi_plugin_dir)
@@ -1187,6 +1193,10 @@ An Array (#{env.inspect}) was passed in from #{caller[3]}
 
       root_plugins = Gem::Util.glob_files_in_dir("*#{Gem.plugin_suffix_pattern}", plugindir(gem_path))
       root_plugins.reject! {|plugin| abi_plugin_names.include?(File.basename(plugin)) }
+
+      [abi_plugins, root_plugins].each do |plugins|
+        plugins.reject! {|plugin| skipped_stubs.include?(File.basename(plugin, ".*")) }
+      end
 
       load_plugin_files root_plugins
       load_plugin_files abi_plugins
