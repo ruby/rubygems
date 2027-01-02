@@ -3,6 +3,7 @@
 require "bundler/installer/parallel_installer"
 require "bundler/rubygems_gem_installer"
 require "rubygems/remote_fetcher"
+require "timeout"
 require "bundler"
 
 Bundler::TestCase.describe Bundler::ParallelInstaller do
@@ -336,6 +337,91 @@ Bundler::TestCase.describe Bundler::ParallelInstaller do
     ensure
       Bundler::RubyGemsGemInstaller.remove_method(:build_jobs)
       Bundler::RubyGemsGemInstaller.define_method(:build_jobs, old_method)
+    end
+  end
+
+  describe "extraction lock" do
+    # Takes the CPU time and the elapsed time of each extraction.
+    def extraction_lock(*extractions)
+      lock = Bundler::RubyGemsGemInstaller::ExtractionLock.new
+      times = extractions.flat_map {|extraction| [[0, 0], extraction] }
+      stub!(lock, :clocks) { times.shift || [0, 0] }
+      lock
+    end
+
+    def parallel_after?(*extractions)
+      lock = extraction_lock(*extractions)
+      extractions.size.times { lock.synchronize {} }
+
+      other = nil
+      lock.synchronize do
+        other = Thread.new { lock.synchronize {} }
+        Timeout.timeout(10) { sleep 0.001 until other.stop? }
+        !other.alive?
+      end
+    ensure
+      other&.join
+    end
+
+    it "extracts one gem at a time while extraction keeps the CPU busy" do
+      expect(parallel_after?([0.81, 1])).to eq(false)
+    end
+
+    it "extracts in parallel once extraction turns out to wait for the disk" do
+      expect(parallel_after?([0.79, 1])).to eq(true)
+    end
+
+    it "adds up extractions that are too short to tell" do
+      expect(parallel_after?([0.01, 0.06])).to eq(false)
+      expect(parallel_after?([0.01, 0.06], [0.01, 0.06])).to eq(true)
+    end
+
+    it "does not count the CPU time that other threads use at the same time" do
+      expect(parallel_after?([5, 1], [0.1, 1])).to eq(true)
+    end
+
+    it "lets the threads that already wait extract in parallel" do
+      lock = extraction_lock([0.5, 1])
+      finish = Thread::Queue.new
+      threads = Array.new(3) { Thread.new { lock.synchronize { finish.pop } } }
+
+      Timeout.timeout(10) do
+        sleep 0.001 until threads.all?(&:stop?)
+        expect(finish.num_waiting).to eq(1)
+
+        finish << true
+        sleep 0.001 until finish.num_waiting == 2
+      end
+    ensure
+      threads.each(&:kill).each(&:join)
+    end
+
+    it "measures how long an extraction waits on Linux", if: RUBY_ENGINE == "ruby" && RUBY_PLATFORM.include?("linux") do
+      lock = Bundler::RubyGemsGemInstaller::ExtractionLock.new
+      lock.synchronize { sleep 0.2 }
+
+      cpu_time, wall_time = [:@cpu_time, :@wall_time].map {|name| lock.instance_variable_get(name) }
+      expect(wall_time).to be >= 0.2
+      expect(cpu_time).to be < 0.1
+    end
+
+    it "returns the result of the block and is released after an error" do
+      lock = extraction_lock([1, 1])
+
+      expect { lock.synchronize { raise "broken gem" } }.to raise_error("broken gem")
+      expect(lock.synchronize { :extracted }).to eq(:extracted)
+    end
+
+    it "is held while a gem is extracted on Linux", if: RUBY_ENGINE == "ruby" && RUBY_PLATFORM.include?("linux") do
+      lock = extraction_lock
+      stub_const("Bundler::RubyGemsGemInstaller::EXTRACTION_LOCK", lock)
+      package = Object.new
+      package.define_singleton_method(:extract_files) {|_dir| lock.instance_variable_get(:@mutex).owned? }
+      installer = Bundler::RubyGemsGemInstaller.allocate
+      installer.instance_variable_set(:@package, package)
+      installer.instance_variable_set(:@gem_dir, "unused")
+
+      expect(installer.extract_files).to eq(true)
     end
   end
 
