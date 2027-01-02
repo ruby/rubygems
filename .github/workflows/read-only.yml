@@ -29,6 +29,8 @@ jobs:
           - { name: ruby-3.2, value: 3.2.11 }
           - { name: ruby-3.3, value: 3.3.11 }
           - { name: ruby-3.4, value: 3.4.9 }
+          - { name: ruby-4.0, value: 4.0.5 }
+          - { name: ruby-4.1, value: 4.1.0 }
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

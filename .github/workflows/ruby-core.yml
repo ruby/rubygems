@@ -22,7 +22,7 @@ jobs:
       fail-fast: false
       matrix:
         target: [Rubygems, Bundler]
-        branch: [ruby_3_4, ruby_4_0, master]
+        branch: [ruby_3_4, ruby_4_0, ruby_4_1, master]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -85,6 +85,10 @@ jobs:
           sed -i 's|\["bundler/bundler.gemspec", "lib/bundler/bundler.gemspec"\]|["bundler.gemspec", "lib/bundler/bundler.gemspec"]|' tool/sync_default_gems.rb
         working-directory: ruby/ruby
         if: matrix.branch == 'ruby_4_0'
+      - name: Adjust sync tool for the RSpec binstubs (ruby_4_1)
+        run: sed -i 's|"parallel_rspec", "rspec"|"test-unit"|' tool/sync_default_gems.rb
+        working-directory: ruby/ruby
+        if: matrix.branch == 'ruby_4_1'
       - name: Sync tools
         run: |
           ruby tool/sync_default_gems.rb rubygems
