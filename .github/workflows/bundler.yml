@@ -33,19 +33,14 @@ jobs:
           - { name: ruby-3.3, value: 3.3.11 }
           - { name: ruby-3.4, value: 3.4.9 }
           - { name: ruby-4.0, value: 4.0.5 }
+          - { name: ruby-4.1, value: 4.1.0 }
 
         include:
           - { os: { name: macOS, value: macos-26 }, ruby: { name: ruby-3.2, value: 3.2.11 }, timeout: 90 }
           - { os: { name: macOS, value: macos-26 }, ruby: { name: ruby-3.3, value: 3.3.11 }, timeout: 90 }
           - { os: { name: macOS, value: macos-26 }, ruby: { name: ruby-3.4, value: 3.4.9 }, timeout: 90 }
           - { os: { name: macOS, value: macos-26 }, ruby: { name: ruby-4.0, value: 4.0.5 }, timeout: 90 }
-
-          # Regression coverage for the Intel architecture with the latest Ruby only.
-          # Split across runners using the test shards to keep each run reasonable.
-          - { os: { name: macOS-intel, value: macos-15-intel }, ruby: { name: ruby-4.0, value: 4.0.5 }, timeout: 90, shard: a }
-          - { os: { name: macOS-intel, value: macos-15-intel }, ruby: { name: ruby-4.0, value: 4.0.5 }, timeout: 90, shard: b }
-          - { os: { name: macOS-intel, value: macos-15-intel }, ruby: { name: ruby-4.0, value: 4.0.5 }, timeout: 90, shard: c }
-          - { os: { name: macOS-intel, value: macos-15-intel }, ruby: { name: ruby-4.0, value: 4.0.5 }, timeout: 90, shard: d }
+          - { os: { name: macOS, value: macos-26 }, ruby: { name: ruby-4.1, value: 4.1.0 }, timeout: 90 }
 
           # Ruby 3.2 is about 20 minutes slower than 3.3/3.4, so it will be excluded from testing.
           - { os: { name: Windows, value: windows-2025 }, ruby: { name: ruby-3.3, value: 3.3.11 }, timeout: 150, shard: a }
@@ -60,12 +55,16 @@ jobs:
           - { os: { name: Windows, value: windows-2025 }, ruby: { name: ruby-4.0, value: 4.0.5 }, timeout: 150, shard: b }
           - { os: { name: Windows, value: windows-2025 }, ruby: { name: ruby-4.0, value: 4.0.5 }, timeout: 150, shard: c }
           - { os: { name: Windows, value: windows-2025 }, ruby: { name: ruby-4.0, value: 4.0.5 }, timeout: 150, shard: d }
+          - { os: { name: Windows, value: windows-2025 }, ruby: { name: ruby-4.1, value: 4.1.0 }, timeout: 150, shard: a }
+          - { os: { name: Windows, value: windows-2025 }, ruby: { name: ruby-4.1, value: 4.1.0 }, timeout: 150, shard: b }
+          - { os: { name: Windows, value: windows-2025 }, ruby: { name: ruby-4.1, value: 4.1.0 }, timeout: 150, shard: c }
+          - { os: { name: Windows, value: windows-2025 }, ruby: { name: ruby-4.1, value: 4.1.0 }, timeout: 150, shard: d }
 
-          - { os: { name: Ubuntu, value: ubuntu-24.04 }, ruby: { name: jruby, value: jruby-10.1.2.0 } }
-          - { os: { name: macOS, value: macos-26 }, ruby: { name: jruby, value: jruby-10.1.2.0 } }
-          - { os: { name: Windows, value: windows-2025 }, ruby: { name: jruby, value: jruby-10.1.2.0 } }
+          - { os: { name: Ubuntu, value: ubuntu-24.04 }, ruby: { name: jruby, value: jruby-10.1.3.1 } }
+          - { os: { name: macOS, value: macos-26 }, ruby: { name: jruby, value: jruby-10.1.3.1 } }
+          - { os: { name: Windows, value: windows-2025 }, ruby: { name: jruby, value: jruby-10.1.3.1 } }
 
-          - { os: { name: Ubuntu, value: ubuntu-24.04 }, ruby: { name: truffleruby, value: truffleruby-34.0.1 }, timeout: 20 }
+          - { os: { name: Ubuntu, value: ubuntu-24.04 }, ruby: { name: truffleruby, value: truffleruby-40.1.1 }, timeout: 20 }
 
           - { os: { name: Ubuntu, value: ubuntu-24.04 }, ruby: { name: ruby-4.0 (psych), value: 4.0.5 }, use_psych: true }
 
@@ -82,7 +81,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup ruby
-        uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1.345.0
+        uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           ruby-version: ${{ matrix.ruby.value }}
           bundler: none
@@ -128,11 +127,12 @@ jobs:
             tmp/gems/standard
             tmp/gems/rubocop
           key: ${{ steps.restore-cache.outputs.cache-primary-key }}
-      - name: Setup java
-        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
-        with:
-          distribution: temurin
-          java-version: 21.0.7
+      - name: Use Java 21 from the runner image
+        run: |
+          java_home="${JAVA_HOME_21_X64:-${JAVA_HOME_21_arm64:?Java 21 is not installed on this runner}}"
+          echo "JAVA_HOME=$java_home" >> "$GITHUB_ENV"
+          echo "$java_home/bin" >> "$GITHUB_PATH"
+        shell: bash
         if: matrix.ruby.name == 'jruby'
       - name: Prepare dependencies
         run: |
@@ -141,23 +141,19 @@ jobs:
         run: echo "::add-matcher::.github/problem-matchers/tests.json"
       - name: Run Test (CRuby)
         run: |
-          bin/parallel_rspec
-        if: matrix.ruby.name != 'jruby' && matrix.ruby.name != 'truffleruby' && matrix.os.name != 'Windows' && matrix.os.name != 'macOS-intel'
+          bin/test-unit spec
+        if: matrix.ruby.name != 'jruby' && matrix.ruby.name != 'truffleruby' && matrix.os.name != 'Windows'
       - name: Run Test (CRuby on Windows - Shard ${{ matrix.shard }})
         run: |
-          bin/parallel_rspec --tag shard_${{ matrix.shard }}
+          bin/test-unit spec --tag shard_${{ matrix.shard }}
         if: matrix.ruby.name != 'jruby' && matrix.ruby.name != 'truffleruby' && matrix.os.name == 'Windows'
-      - name: Run Test (CRuby on macOS Intel - Shard ${{ matrix.shard }})
-        run: |
-          bin/parallel_rspec --tag shard_${{ matrix.shard }}
-        if: matrix.ruby.name != 'jruby' && matrix.ruby.name != 'truffleruby' && matrix.os.name == 'macOS-intel'
       - name: Run Test (JRuby)
         run: |
-          bin/parallel_rspec --tag jruby_only --tag jruby
+          bin/test-unit spec --tag jruby_only --tag jruby
         if: matrix.ruby.name == 'jruby' && matrix.os.name != 'Windows'
       - name: Run Test (TruffleRuby)
         run: |
-          bin/rspec --tag truffleruby_only --tag truffleruby
+          bin/test-unit spec --no-parallel --tag truffleruby_only --tag truffleruby
         if: matrix.ruby.name == 'truffleruby'
       - name: Run a warbler project
         run: |

@@ -3,7 +3,7 @@
 require "rubygems/security"
 require Spec::Path.rubygems_test_dir.join("pem_utilities")
 
-RSpec.describe "bundle install with unsigned gems" do
+Bundler::TestCase.describe "bundle install with unsigned gems" do
   before do
     gemfile <<-G
       source "https://gems.security"
@@ -76,7 +76,7 @@ RSpec.describe "bundle install with unsigned gems" do
   end
 end
 
-RSpec.describe "bundle install with signed gems and no CA" do
+Bundler::TestCase.describe "bundle install with signed gems and no CA" do
   before do
     gemfile <<-G
       source "https://gems.security"
@@ -138,7 +138,7 @@ RSpec.describe "bundle install with signed gems and no CA" do
   end
 end
 
-RSpec.describe "bundle install with signed gems and a trusted CA" do
+Bundler::TestCase.describe "bundle install with signed gems and a trusted CA" do
   before do
     gemfile <<-G
       source "https://gems.security"
@@ -171,7 +171,7 @@ RSpec.describe "bundle install with signed gems and a trusted CA" do
     # gem can be built here while the ML-DSA key stays unloadable. Verification
     # at build time is bypassed, matching the way the gem reaches a client whose
     # OpenSSL cannot load the ML-DSA certificate.
-    allow(Gem::Security::SigningPolicy).to receive(:verify).and_return(true)
+    stub!(Gem::Security::SigningPolicy, :verify, true)
     build_security_repo signing_key: Gem::PEMUtilities::PRIVATE_KEY_FILE,
                         cert_chain: Gem::PEMUtilities::ML_DSA_65_PUBLIC_CERT_FILE
 

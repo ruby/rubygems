@@ -5,7 +5,7 @@ require "bundler/friendly_errors"
 require "cgi/escape"
 require "cgi/util" unless defined?(CGI::EscapeExt)
 
-RSpec.describe Bundler, "friendly errors" do
+Bundler::TestCase.describe Bundler, "friendly errors" do
   context "with invalid YAML in .gemrc" do
     before do
       File.open(home(".gemrc"), "w") do |f|
@@ -30,37 +30,38 @@ RSpec.describe Bundler, "friendly errors" do
   end
 
   it "calls log_error in case of exception" do
-    exception = Exception.new
-    expect(Bundler::FriendlyErrors).to receive(:exit_status).with(exception).and_return(1)
-    expect do
-      Bundler.with_friendly_errors do
-        raise exception
-      end
-    end.to raise_error(SystemExit)
+    exception = Bundler::GemfileNotFound.new("sample_message")
+    ui = record_ui do
+      expect do
+        Bundler.with_friendly_errors do
+          raise exception
+        end
+      end.to raise_error(SystemExit)
+    end
+    expect(ui.calls(:error)).to eq([["sample_message", { wrap: true }]])
   end
 
   it "calls exit_status on exception" do
-    exception = Exception.new
-    expect(Bundler::FriendlyErrors).to receive(:log_error).with(exception)
+    exception = Bundler::GemfileNotFound.new
     expect do
       Bundler.with_friendly_errors do
         raise exception
       end
-    end.to raise_error(SystemExit)
+    end.to raise_error(SystemExit) {|e| expect(e.status).to eq(10) }
   end
 
   describe "#log_error" do
     shared_examples "Bundler.ui receive error" do |error, message|
       it "" do
-        expect(Bundler.ui).to receive(:error).with(message || error.message)
-        Bundler::FriendlyErrors.log_error(error)
+        ui = record_ui { Bundler::FriendlyErrors.log_error(error) }
+        expect(ui.calls(:error)).to eq([[message || error.message]])
       end
     end
 
     shared_examples "Bundler.ui receive trace" do |error|
       it "" do
-        expect(Bundler.ui).to receive(:trace).with(error)
-        Bundler::FriendlyErrors.log_error(error)
+        ui = record_ui { Bundler::FriendlyErrors.log_error(error) }
+        expect(ui.calls(:trace)).to eq([[error]])
       end
     end
 
@@ -70,8 +71,8 @@ RSpec.describe Bundler, "friendly errors" do
       it "Bundler.ui receive trace" do
         std_error = StandardError.new
         exception = Bundler::YamlSyntaxError.new(std_error, "sample_message")
-        expect(Bundler.ui).to receive(:trace).with(std_error)
-        Bundler::FriendlyErrors.log_error(exception)
+        ui = record_ui { Bundler::FriendlyErrors.log_error(exception) }
+        expect(ui.calls(:trace)).to eq([[std_error]])
       end
     end
 
@@ -81,29 +82,25 @@ RSpec.describe Bundler, "friendly errors" do
     end
 
     context "GemRequireError" do
-      let(:orig_error) { StandardError.new }
+      let(:orig_error) { StandardError.new.tap {|e| e.set_backtrace([]) } }
       let(:error) { Bundler::GemRequireError.new(orig_error, "sample_message") }
 
-      before do
-        allow(orig_error).to receive(:backtrace).and_return([])
-      end
-
       it "Bundler.ui receive error" do
-        expect(Bundler.ui).to receive(:error).with(error.message)
-        Bundler::FriendlyErrors.log_error(error)
+        ui = record_ui { Bundler::FriendlyErrors.log_error(error) }
+        expect(ui.calls(:error)).to eq([[error.message]])
       end
 
       it "writes to Bundler.ui.trace" do
-        expect(Bundler.ui).to receive(:trace).with(orig_error)
-        Bundler::FriendlyErrors.log_error(error)
+        ui = record_ui { Bundler::FriendlyErrors.log_error(error) }
+        expect(ui.calls(:trace)).to eq([[orig_error]])
       end
     end
 
     context "BundlerError" do
       it "Bundler.ui receive error" do
         error = Bundler::BundlerError.new
-        expect(Bundler.ui).to receive(:error).with(error.message, wrap: true)
-        Bundler::FriendlyErrors.log_error(error)
+        ui = record_ui { Bundler::FriendlyErrors.log_error(error) }
+        expect(ui.calls(:error)).to eq([[error.message, { wrap: true }]])
       end
     end
 
@@ -113,8 +110,8 @@ RSpec.describe Bundler, "friendly errors" do
 
     context "Interrupt" do
       it "Bundler.ui receive error" do
-        expect(Bundler.ui).to receive(:error).with("\nQuitting...")
-        Bundler::FriendlyErrors.log_error(Interrupt.new)
+        ui = record_ui { Bundler::FriendlyErrors.log_error(Interrupt.new) }
+        expect(ui.calls(:error)).to eq([["\nQuitting..."]])
       end
       it_behaves_like "Bundler.ui receive trace", Interrupt.new
     end
@@ -122,8 +119,8 @@ RSpec.describe Bundler, "friendly errors" do
     context "Gem::InvalidSpecificationException" do
       it "Bundler.ui receive error" do
         error = Gem::InvalidSpecificationException.new
-        expect(Bundler.ui).to receive(:error).with(error.message, wrap: true)
-        Bundler::FriendlyErrors.log_error(error)
+        ui = record_ui { Bundler::FriendlyErrors.log_error(error) }
+        expect(ui.calls(:error)).to eq([[error.message, { wrap: true }]])
       end
     end
 
@@ -134,25 +131,25 @@ RSpec.describe Bundler, "friendly errors" do
     context "Java::JavaLang::OutOfMemoryError", :jruby_only do
       it "Bundler.ui receive error" do
         error = Java::JavaLang::OutOfMemoryError.new
-        expect(Bundler.ui).to receive(:error).with(/JVM has run out of memory/)
-        Bundler::FriendlyErrors.log_error(error)
+        ui = record_ui { Bundler::FriendlyErrors.log_error(error) }
+        expect(ui.calls(:error).map(&:size)).to eq([1])
+        expect(ui.calls(:error)[0][0]).to match(/JVM has run out of memory/)
       end
     end
 
     context "unexpected error" do
       it "calls request_issue_report_for with error" do
-        error = StandardError.new
-        expect(Bundler::FriendlyErrors).to receive(:request_issue_report_for).with(error)
-        Bundler::FriendlyErrors.log_error(error)
+        error = StandardError.new("sample_message")
+        ui = record_ui { Bundler::FriendlyErrors.log_error(error) }
+        expect(ui.messages(:error).first).to match(/\A--- ERROR REPORT TEMPLATE -.*^StandardError: sample_message$/m)
       end
     end
   end
 
   describe "#exit_status" do
     it "calls status_code for BundlerError" do
-      error = Bundler::BundlerError.new
-      expect(error).to receive(:status_code).and_return("sample_status_code")
-      expect(Bundler::FriendlyErrors.exit_status(error)).to eq("sample_status_code")
+      error = Bundler::GemfileNotFound.new
+      expect(Bundler::FriendlyErrors.exit_status(error)).to eq(10)
     end
 
     it "returns 15 for Thor::Error" do
@@ -161,9 +158,8 @@ RSpec.describe Bundler, "friendly errors" do
     end
 
     it "calls status for SystemExit" do
-      error = SystemExit.new
-      expect(error).to receive(:status).and_return("sample_status")
-      expect(Bundler::FriendlyErrors.exit_status(error)).to eq("sample_status")
+      error = SystemExit.new(3)
+      expect(Bundler::FriendlyErrors.exit_status(error)).to eq(3)
     end
 
     it "returns 1 in other cases" do
@@ -174,20 +170,18 @@ RSpec.describe Bundler, "friendly errors" do
 
   describe "#request_issue_report_for" do
     it "calls relevant methods for Bundler.ui" do
-      expect(Bundler.ui).not_to receive(:info)
-      expect(Bundler.ui).to receive(:error).exactly(3).times
-      expect(Bundler.ui).not_to receive(:warn)
-      Bundler::FriendlyErrors.request_issue_report_for(StandardError.new)
+      ui = record_ui { Bundler::FriendlyErrors.request_issue_report_for(StandardError.new) }
+      expect(ui.calls(:info)).to be_empty
+      expect(ui.calls(:error).size).to eq(3)
+      expect(ui.calls(:warn)).to be_empty
     end
 
     it "includes error class, message and backlog" do
-      error = StandardError.new
-      allow(Bundler::FriendlyErrors).to receive(:issues_url).and_return("")
+      error = StandardError.new("sample_message")
+      error.set_backtrace(["foo.rb:1", "bar.rb:2"])
 
-      expect(error).to receive(:class).at_least(:once)
-      expect(error).to receive(:message).at_least(:once)
-      expect(error).to receive(:backtrace).at_least(:once)
-      Bundler::FriendlyErrors.request_issue_report_for(error)
+      ui = record_ui { Bundler::FriendlyErrors.request_issue_report_for(error) }
+      expect(ui.messages(:error).first).to include("StandardError: sample_message\n  foo.rb:1\n          bar.rb:2\n")
     end
   end
 
@@ -220,7 +214,7 @@ END
       exception = Exception.new(<<END)
 Errno::EACCES: Permission denied @ dir_s_mkdir - /Users/foo/bar/
 END
-      allow(exception).to receive(:is_a?).with(Errno).and_return(true)
+      exception.extend(Errno)
       issues_url = Bundler::FriendlyErrors.issues_url(exception)
       expect(issues_url).not_to include("/Users/foo/bar")
       expect(issues_url).to eq("https://github.com/ruby/rubygems/search?q=#{CGI.escape("Errno  EACCES  Permission denied @ dir_s_mkdir ")}&type=Issues")

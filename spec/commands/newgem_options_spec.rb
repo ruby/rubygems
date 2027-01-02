@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-RSpec.describe "bundle gem" do
+Bundler::TestCase.describe "bundle gem" do
   def gem_skeleton_assertions
     expect(bundled_app("#{gem_name}/#{gem_name}.gemspec")).to exist
     expect(bundled_app("#{gem_name}/README.md")).to exist
@@ -170,7 +170,6 @@ RSpec.describe "bundle gem" do
     end
 
     it "includes rubocop in generated Gemfile" do
-      allow(Bundler::SharedHelpers).to receive(:find_gemfile).and_return(bundled_app_gemfile)
       builder = Bundler::Dsl.new
       builder.eval_gemfile(bundled_app("#{gem_name}/Gemfile"))
       builder.dependencies
@@ -202,7 +201,6 @@ RSpec.describe "bundle gem" do
     end
 
     it "includes standard in generated Gemfile" do
-      allow(Bundler::SharedHelpers).to receive(:find_gemfile).and_return(bundled_app_gemfile)
       builder = Bundler::Dsl.new
       builder.eval_gemfile(bundled_app("#{gem_name}/Gemfile"))
       builder.dependencies
@@ -221,8 +219,6 @@ RSpec.describe "bundle gem" do
   end
 
   shared_examples_for "--no-linter flag" do
-    define_negated_matcher :exclude, :include
-
     before do
       bundle "gem #{gem_name} --no-linter"
     end
@@ -234,7 +230,6 @@ RSpec.describe "bundle gem" do
     end
 
     it "does not include rubocop in generated Gemfile" do
-      allow(Bundler::SharedHelpers).to receive(:find_gemfile).and_return(bundled_app_gemfile)
       builder = Bundler::Dsl.new
       builder.eval_gemfile(bundled_app("#{gem_name}/Gemfile"))
       builder.dependencies
@@ -243,7 +238,6 @@ RSpec.describe "bundle gem" do
     end
 
     it "does not include standard in generated Gemfile" do
-      allow(Bundler::SharedHelpers).to receive(:find_gemfile).and_return(bundled_app_gemfile)
       builder = Bundler::Dsl.new
       builder.eval_gemfile(bundled_app("#{gem_name}/Gemfile"))
       builder.dependencies

@@ -3,9 +3,7 @@
 require "bundler/settings"
 require "openssl"
 
-RSpec.describe Bundler::Env do
-  let(:git_proxy_stub) { Bundler::Source::Git::GitProxy.new(nil, nil) }
-
+Bundler::TestCase.describe Bundler::Env do
   describe "#report" do
     it "prints the environment" do
       out = described_class.report
@@ -41,11 +39,10 @@ RSpec.describe Bundler::Env do
       end
 
       it "prints user path" do
-        with_clear_paths("HOME", "/a/b/c") do
-          allow(File).to receive(:exist?)
-          allow(File).to receive(:exist?).with("/a/b/c/.gem").and_return(true)
+        tmp("user/.gem").mkpath
+        with_clear_paths("HOME", tmp("user").to_s) do
           out = described_class.report
-          expect(out).to include("User Path   /a/b/c/.gem")
+          expect(out).to include("User Path   #{tmp("user/.gem")}")
         end
       end
 
@@ -85,7 +82,7 @@ RSpec.describe Bundler::Env do
              1.10.0
         L
 
-        allow(Bundler::SharedHelpers).to receive(:find_gemfile).and_return(bundled_app_gemfile)
+        ENV["BUNDLE_GEMFILE"] = bundled_app_gemfile.to_s
       end
 
       let(:output) { described_class.report(print_gemfile: true) }
@@ -105,7 +102,7 @@ RSpec.describe Bundler::Env do
       let(:output) { described_class.report(print_gemfile: true) }
 
       it "prints the environment" do
-        expect(output).to start_with("## Environment")
+        expect(output.start_with?("## Environment")).to be(true)
       end
     end
 
@@ -169,7 +166,7 @@ RSpec.describe Bundler::Env do
           f.write(gemspec)
         end
 
-        allow(Bundler::SharedHelpers).to receive(:find_gemfile).and_return(bundled_app_gemfile)
+        ENV["BUNDLE_GEMFILE"] = bundled_app_gemfile.to_s
       end
 
       it "prints the gemspec" do
@@ -189,10 +186,8 @@ RSpec.describe Bundler::Env do
           eval_gemfile "other/Gemfile"
         G
         gemfile "eval_gemfile #{bundled_app("Gemfile-alt").to_s.dump}"
-        allow(Bundler::SharedHelpers).to receive(:find_gemfile).and_return(bundled_app_gemfile)
-        allow(Bundler::SharedHelpers).to receive(:pwd).and_return(bundled_app)
 
-        output = described_class.report(print_gemspecs: true)
+        output = Dir.chdir(bundled_app) { described_class.report(print_gemspecs: true) }
         expect(output).to include(<<~ENV)
           ## Gemfile
 
@@ -232,10 +227,7 @@ RSpec.describe Bundler::Env do
 
     context "when the git version is OS specific" do
       it "includes OS specific information with the version number" do
-        status = double("success?" => true)
-        expect(Open3).to receive(:capture3).with("git", "--version").
-          and_return(["git version 1.2.3 (Apple Git-BS)", "", status])
-        expect(Bundler::Source::Git::GitProxy).to receive(:new).and_return(git_proxy_stub)
+        simulate_git_version("1.2.3 (Apple Git-BS)")
 
         expect(described_class.report).to include("Git           1.2.3 (Apple Git-BS)")
       end

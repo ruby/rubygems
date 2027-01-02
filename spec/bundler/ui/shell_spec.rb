@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-RSpec.describe Bundler::UI::Shell do
+Bundler::TestCase.describe Bundler::UI::Shell do
   subject { described_class.new }
 
   before { subject.level = "debug" }
@@ -16,6 +16,41 @@ RSpec.describe Bundler::UI::Shell do
       it "prints to stderr" do
         expect { subject.info("info") }.to output("info\n").to_stderr
       end
+    end
+  end
+
+  describe "wrapping" do
+    it "wraps a long message even when it is the first thing printed" do
+      ruby <<~R, env: { "THOR_COLUMNS" => "40" }
+        require "bundler"
+        Bundler::UI::Shell.new.info("word " * 20, wrap: true)
+      R
+
+      expect(out).to eq(("word " * 8).strip + "\n" + ("word " * 8).strip + "\n" + ("word " * 4).strip)
+    end
+
+    it "wraps a long message when only the shell is required" do
+      ruby <<~R, env: { "THOR_COLUMNS" => "40" }
+        require "bundler/ui/shell"
+        Bundler::UI::Shell.new.info("word " * 20, wrap: true)
+      R
+
+      expect(out).to eq(("word " * 8).strip + "\n" + ("word " * 8).strip + "\n" + ("word " * 4).strip)
+    end
+
+    it "wraps a long message printed through a replaced shell" do
+      ruby <<~R, env: { "THOR_COLUMNS" => "40" }
+        require "bundler"
+        ui = Bundler::UI::Shell.new
+        shell = Object.new
+        def shell.say(message, *)
+          puts message
+        end
+        ui.shell = shell
+        ui.info("word " * 20, wrap: true)
+      R
+
+      expect(out).to eq(("word " * 8).strip + "\n" + ("word " * 8).strip + "\n" + ("word " * 4).strip)
     end
   end
 
@@ -53,6 +88,17 @@ RSpec.describe Bundler::UI::Shell do
       it "prints to stderr" do
         expect { subject.debug("debug") }.to output("debug\n").to_stderr
       end
+    end
+
+    it "prints from a signal handler even when it is the first thing printed" do
+      ruby <<~R, env: { "DEBUG" => "1" }
+        require "bundler"
+        ui = Bundler::UI::Shell.new
+        Signal.trap("INT") { ui.debug("interrupted") }
+        Process.kill("INT", Process.pid)
+      R
+
+      expect(out).to eq("interrupted")
     end
   end
 

@@ -3,7 +3,7 @@
 require "rubygems/security"
 require Spec::Path.rubygems_test_dir.join("pem_utilities")
 
-RSpec.describe "bundle update with signed gems and a trusted CA" do
+Bundler::TestCase.describe "bundle update with signed gems and a trusted CA" do
   before do
     # bundle update has no --trust-policy switch, so set it via config, read
     # by both bundle install and bundle update.
@@ -61,7 +61,7 @@ RSpec.describe "bundle update with signed gems and a trusted CA" do
     # update can be built here while the ML-DSA key stays unloadable. Verification
     # at build time is bypassed, matching the way the gem reaches a client whose
     # OpenSSL cannot load the ML-DSA certificate.
-    allow(Gem::Security::SigningPolicy).to receive(:verify).and_return(true)
+    stub!(Gem::Security::SigningPolicy, :verify, true)
     update_repo(security_repo) do
       build_signed_gem "signed_gem", "2.0",
                        signing_key: Gem::PEMUtilities::PRIVATE_KEY_FILE,

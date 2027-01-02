@@ -26,6 +26,7 @@ module Spec
       FileUtils.mkdir_p(tmpdir)
       Bundler.reset!
       Bundler::Source::Git::GitProxy.reset
+      Gem.configuration = nil
       Gem.clear_paths
     end
 
@@ -143,7 +144,7 @@ module Spec
       libs = options.delete(:load_path) || []
       env["RUBYOPT"] = opt_add("-I#{libs.join(File::PATH_SEPARATOR)}", env["RUBYOPT"]) if libs.any?
 
-      current_example = RSpec.current_example
+      current_example = ExampleGroup.current_example
 
       main_source = @gemfile_source if defined?(@gemfile_source)
       compact_index_main_source = main_source&.start_with?("https://gem.repo", "https://gems.security")
@@ -230,6 +231,13 @@ module Spec
 
     def bundle_config_global(config = nil)
       bundle_config(config, home(".bundle/config"))
+    end
+
+    # Loads +content+ as the gemrc of the test process until the example ends.
+    def gemrc(content)
+      path = home(".gemrc")
+      File.write(path, content)
+      Gem.configuration = Gem::ConfigFile.new(["--config-file", path.to_s])
     end
 
     def create_file(path, contents = "")
@@ -497,6 +505,20 @@ module Spec
       ENV["PATH"] = "#{tmp("broken_path")}:#{ENV["PATH"]}"
     end
 
+    # Makes GitProxy see this version of git. It keeps the version, so the commands
+    # after this still run the real git.
+    def simulate_git_version(version)
+      fake_git = tmp("fake_git")
+      fake_git.mkpath
+      if Gem.win_platform?
+        fake_git.join("git.bat").write("@echo git version #{version}\n")
+      else
+        fake_git.join("git").write("#!/bin/sh\necho 'git version #{version}'\n")
+        fake_git.join("git").chmod(0o755)
+      end
+      with_path_added(fake_git) { Bundler::Source::Git::GitProxy.full_version }
+    end
+
     def with_fake_man
       FileUtils.mkdir_p(tmp("fake_man"))
       create_file(tmp("fake_man/man"), <<~SCRIPT)
@@ -628,17 +650,30 @@ module Spec
       end
     end
 
-    def require_rack_test
-      # need to hack, so we can require rack for testing
-      old_gem_home = ENV["GEM_HOME"]
-      ENV["GEM_HOME"] = Spec::Path.scoped_base_system_gem_path.to_s
-      require "rack/test"
-      ENV["GEM_HOME"] = old_gem_home
-    end
-
     def exit_status_for_signal(signal_number)
       # For details see: https://en.wikipedia.org/wiki/Exit_status#Shell_and_scripts
       128 + signal_number
+    end
+
+    # Runs the block with a RecordingUI as Bundler.ui and returns that UI.
+    def record_ui(**options)
+      old_ui = Bundler.ui
+      ui = Spec::RecordingUI.new(**options)
+      Bundler.ui = ui
+      yield
+      ui
+    ensure
+      Bundler.ui = old_ui
+    end
+
+    # Stands in for the Bundler::Fetcher that remote specs load their gemspec
+    # from. Without +remote_spec+, a fetch fails the example.
+    def spec_fetcher_for(remote_spec)
+      Struct.new(:uri, :remote_spec) do
+        def fetch_spec(name_tuple)
+          remote_spec || raise("Unexpected fetch of #{name_tuple.inspect}")
+        end
+      end.new(Gem::URI("https://rubygems.org/"), remote_spec)
     end
 
     def empty_repo4

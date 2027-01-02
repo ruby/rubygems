@@ -2,13 +2,9 @@
 
 require "bundler/source/rubygems/remote"
 
-RSpec.describe Bundler::Source::Rubygems::Remote do
+Bundler::TestCase.describe Bundler::Source::Rubygems::Remote do
   def remote(uri)
     Bundler::Source::Rubygems::Remote.new(uri)
-  end
-
-  before do
-    allow(Digest(:MD5)).to receive(:hexdigest).with(duck_type(:to_s)) {|string| "MD5HEX(#{string})" }
   end
 
   let(:uri_no_auth) { Gem::URI("https://gems.example.com") }
@@ -42,12 +38,12 @@ RSpec.describe Bundler::Source::Rubygems::Remote do
 
     describe "#cache_slug" do
       it "returns the correct slug" do
-        expect(remote(uri_no_auth).cache_slug).to eq("gems.example.com.443.MD5HEX(gems.example.com.443./)")
+        expect(remote(uri_no_auth).cache_slug).to eq("gems.example.com.443.#{Digest::MD5.hexdigest("gems.example.com.443./")}")
       end
 
       it "only applies the given user" do
         Bundler.settings.temporary(uri_no_auth.to_s => credentials) do
-          expect(remote(uri_no_auth).cache_slug).to eq("gems.example.com.username.443.MD5HEX(gems.example.com.username.443./)")
+          expect(remote(uri_no_auth).cache_slug).to eq("gems.example.com.username.443.#{Digest::MD5.hexdigest("gems.example.com.username.443./")}")
         end
       end
     end
@@ -78,12 +74,12 @@ RSpec.describe Bundler::Source::Rubygems::Remote do
 
     describe "#cache_slug" do
       it "returns the correct slug" do
-        expect(remote(uri_with_auth).cache_slug).to eq("gems.example.com.username.443.MD5HEX(gems.example.com.username.443./)")
+        expect(remote(uri_with_auth).cache_slug).to eq("gems.example.com.username.443.#{Digest::MD5.hexdigest("gems.example.com.username.443./")}")
       end
 
       it "does not apply given credentials" do
         Bundler.settings.temporary(uri_with_auth.to_s => credentials)
-        expect(remote(uri_with_auth).cache_slug).to eq("gems.example.com.username.443.MD5HEX(gems.example.com.username.443./)")
+        expect(remote(uri_with_auth).cache_slug).to eq("gems.example.com.username.443.#{Digest::MD5.hexdigest("gems.example.com.username.443./")}")
       end
     end
   end
@@ -99,7 +95,7 @@ RSpec.describe Bundler::Source::Rubygems::Remote do
 
     describe "#cache_slug" do
       it "returns the correct slug" do
-        expect(remote(uri).cache_slug).to eq("gem.fury.io.SeCrEt-ToKeN.443.MD5HEX(gem.fury.io.SeCrEt-ToKeN.443./me/)")
+        expect(remote(uri).cache_slug).to eq("gem.fury.io.SeCrEt-ToKeN.443.#{Digest::MD5.hexdigest("gem.fury.io.SeCrEt-ToKeN.443./me/")}")
       end
     end
   end
@@ -126,7 +122,7 @@ RSpec.describe Bundler::Source::Rubygems::Remote do
     end
 
     specify "#cache_slug returns the correct slug" do
-      expect(remote(uri).cache_slug).to eq("rubygems.org.443.MD5HEX(rubygems.org.443./)")
+      expect(remote(uri).cache_slug).to eq("rubygems.org.443.#{Digest::MD5.hexdigest("rubygems.org.443./")}")
     end
   end
 
@@ -158,7 +154,7 @@ RSpec.describe Bundler::Source::Rubygems::Remote do
     end
 
     specify "#cache_slug returns the original source" do
-      expect(remote(uri).cache_slug).to eq("rubygems.org.443.MD5HEX(rubygems.org.443./)")
+      expect(remote(uri).cache_slug).to eq("rubygems.org.443.#{Digest::MD5.hexdigest("rubygems.org.443./")}")
     end
   end
 
@@ -206,18 +202,16 @@ RSpec.describe Bundler::Source::Rubygems::Remote do
 
     it "reads the settings only once, however many candidates ask" do
       r = Bundler::Source::Rubygems::Remote.new(uri_no_auth, cooldown: 7)
-      expect(Bundler.settings).to receive(:cooldown_for).with(7).once.and_return(14)
 
-      expect(r.effective_cooldown).to eq(14)
+      Bundler.settings.temporary(cooldown: 14) { expect(r.effective_cooldown).to eq(14) }
       expect(r.effective_cooldown).to eq(14)
     end
 
     it "memoizes an absent cooldown without re-reading the settings" do
-      r = Bundler::Source::Rubygems::Remote.new(uri_no_auth, cooldown: 7)
-      expect(Bundler.settings).to receive(:cooldown_for).with(7).once.and_return(nil)
+      r = Bundler::Source::Rubygems::Remote.new(uri_no_auth)
 
       expect(r.effective_cooldown).to be_nil
-      expect(r.effective_cooldown).to be_nil
+      Bundler.settings.temporary(cooldown: 14) { expect(r.effective_cooldown).to be_nil }
     end
   end
 end

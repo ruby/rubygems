@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-RSpec.describe "bundle show" do
+Bundler::TestCase.describe "bundle show" do
   context "with a standard Gemfile" do
     before :each do
       build_repo2
@@ -46,7 +46,7 @@ RSpec.describe "bundle show" do
       expect(err).to match(default_bundle_path("gems", "rails-2.3.2").to_s)
     end
 
-    it "prints the path to the running bundler" do
+    it "prints the path to the running bundler", :subprocess do
       bundle "show bundler"
       expect(out).to eq(root.to_s)
     end
@@ -243,6 +243,6 @@ RSpec.describe "bundle show" do
   end
 end
 
-RSpec.describe "bundle show", bundler: "5" do
+Bundler::TestCase.describe "bundle show", bundler: "5" do
   pending "shows a friendly error about the command removal"
 end

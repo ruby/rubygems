@@ -5,7 +5,7 @@ require "bundler/rubygems_gem_installer"
 require "rubygems/remote_fetcher"
 require "bundler"
 
-RSpec.describe Bundler::ParallelInstaller do
+Bundler::TestCase.describe Bundler::ParallelInstaller do
   describe "priority queue" do
     before do
       require "support/artifice/compact_index"
@@ -49,30 +49,41 @@ RSpec.describe Bundler::ParallelInstaller do
     end
 
     let(:definition) do
-      allow(Bundler).to receive(:root) { bundled_app }
+      ENV["BUNDLE_GEMFILE"] = bundled_app_gemfile.to_s
 
       definition = Bundler::Definition.build(bundled_app.join("Gemfile"), bundled_app.join("Gemfile.lock"), false)
       definition.tap(&:setup_domain!)
     end
     let(:installer) { Bundler::Installer.new(bundled_app, definition) }
 
+    # The name and the options of every spec that the pool is given from now on.
+    def record_enqueued(worker_pool)
+      enqueued = []
+      worker_pool.extend(Module.new do
+        define_method(:enq) do |spec, **options|
+          enqueued << [spec.name, options]
+          super(spec, **options)
+        end
+      end)
+      enqueued
+    end
+
     it "prioritizes native extensions for installation" do
       parallel_installer = Bundler::ParallelInstaller.new(installer, definition.specs, 2, false, true)
       download_worker_pool = parallel_installer.send(:download_worker_pool)
       install_worker_pool = parallel_installer.send(:worker_pool)
 
-      expect(download_worker_pool).to receive(:enq).exactly(3).times.and_call_original
-      expect(install_worker_pool).to receive(:enq).exactly(3).times.and_wrap_original do |original_enq, spec, opts|
-        if spec.name == "gem_with_extension"
-          expect(opts).to eq({ priority: true })
-        else
-          expect(opts).to eq({ priority: false })
-        end
-
-        original_enq.call(spec, **opts)
-      end
+      downloads = record_enqueued(download_worker_pool)
+      installs = record_enqueued(install_worker_pool)
 
       parallel_installer.call
+
+      expect(downloads.map(&:first).sort).to eq(%w[bundler gem_with_extension gem_without_extension])
+      expect(installs.sort_by(&:first)).to eq([
+        ["bundler", { priority: false }],
+        ["gem_with_extension", { priority: true }],
+        ["gem_without_extension", { priority: false }],
+      ])
     end
   end
 
@@ -114,6 +125,9 @@ RSpec.describe Bundler::ParallelInstaller do
 
   describe "connect to make jobserver" do
     before do
+      # The `after` hook needs this for skipped examples too.
+      require "support/artifice/compact_index"
+
       unless Gem::Installer.private_method_defined?(:build_jobs)
         skip "This example is runnable when RubyGems::Installer implements `build_jobs`"
       end
@@ -132,7 +146,6 @@ RSpec.describe Bundler::ParallelInstaller do
         skip "This example does not work under a parent make jobserver"
       end
 
-      require "support/artifice/compact_index"
       Artifice.activate_with(CompactIndexAPI)
 
       @previous_client = Gem::Request::ConnectionPools.client
@@ -176,7 +189,7 @@ RSpec.describe Bundler::ParallelInstaller do
     end
 
     let(:definition) do
-      allow(Bundler).to receive(:root) { bundled_app }
+      ENV["BUNDLE_GEMFILE"] = bundled_app_gemfile.to_s
 
       definition = Bundler::Definition.build(bundled_app.join("Gemfile"), bundled_app.join("Gemfile.lock"), false)
       definition.tap(&:setup_domain!)
@@ -219,6 +232,20 @@ RSpec.describe Bundler::ParallelInstaller do
       expect(acquired["two"]).to eq(1)
     end
 
+    it "reports a failed build when installing serially" do
+      build_repo2 do
+        build_gem "one" do |spec|
+          spec.add_c_extension
+          spec.write "ext/one.c", "#error broken"
+        end
+        build_gem "two", &:add_c_extension
+      end
+
+      expect do
+        Bundler::ParallelInstaller.call(installer, definition.specs, 1, false, true)
+      end.to raise_error(Bundler::InstallError, /installing one \(1\.0\)/)
+    end
+
     it "release the job slots" do
       build_repo2 do
         build_gem "one", &:add_c_extension
@@ -238,12 +265,43 @@ RSpec.describe Bundler::ParallelInstaller do
       expect(acquired["two"]).to eq(3)
     end
 
+    it "finishes the builds in progress when another gem fails" do
+      build_repo2 do
+        build_gem "one" do |spec|
+          spec.add_c_extension
+          spec.write "ext/one.c", "#error broken"
+        end
+        build_gem "two", &:add_c_extension
+      end
+
+      parallel_installer = Bundler::ParallelInstaller.new(installer, definition.specs, 5, false, true)
+
+      # "two" keeps its slots until the failure of "one" stops the workers.
+      stopping = Thread::Queue.new
+      parallel_installer.send(:worker_pool).extend(Module.new do
+        define_method(:stop) do
+          stopping << true
+          super()
+        end
+      end)
+
+      acquired = track_build_jobs(rendezvous: true, hold: stopping) do
+        expect { parallel_installer.call }.to raise_error(Bundler::InstallError, /installing one \(1\.0\)/)
+      end
+
+      expect(acquired["two"]).to eq(2)
+      expect(default_bundle_path("specifications/two-1.0.gemspec")).to exist
+      expect(default_bundle_path("specifications/one-1.0.gemspec")).not_to exist
+    end
+
     # Records how many jobserver slots each gem's build acquired. RubyGems turns
     # that count directly into `make -jN`, so asserting on it verifies slot
     # allocation and release without reading a build log, which a successful
     # build no longer writes. With +rendezvous+, "one" grabs its slots first and
     # holds them until "two" has grabbed the rest, making the split deterministic.
-    def track_build_jobs(rendezvous: false)
+    # "two" then waits for the +hold+ queue, if there is one. The waits time out
+    # so that a build that fails too early does not hang the example.
+    def track_build_jobs(rendezvous: false, hold: nil)
       acquired = {}
       old_method = Bundler::RubyGemsGemInstaller.instance_method(:build_jobs)
       Bundler::RubyGemsGemInstaller.remove_method(:build_jobs)
@@ -256,12 +314,13 @@ RSpec.describe Bundler::ParallelInstaller do
           if rendezvous && spec.name == "one"
             v = old_method.bind(self).call
             one_acquired << true
-            two_acquired.pop
+            two_acquired.pop(timeout: 60)
             v
           elsif rendezvous && spec.name == "two"
-            one_acquired.pop
+            one_acquired.pop(timeout: 60)
             v = old_method.bind(self).call
             two_acquired << true
+            hold&.pop(timeout: 60)
             v
           else
             old_method.bind(self).call
@@ -287,15 +346,12 @@ RSpec.describe Bundler::ParallelInstaller do
     it "falls back to a generic header when no Gemfile can be located" do
       parallel_installer = Bundler::ParallelInstaller.new(nil, [], 1, false, false)
 
-      spec = double("spec", name: "mygem", version: Gem::Version.new("1.0"))
-      spec_set = double("spec_set", what_required: [spec])
+      spec = Gem::Specification.new("mygem", "1.0")
+      spec_set = Bundler::SpecSet.new([spec])
       parallel_installer.instance_variable_set(:@spec_set, spec_set)
 
-      allow(Bundler::SharedHelpers).to receive(:default_gemfile).
-        and_raise(Bundler::GemfileNotFound, "Could not locate Gemfile")
-
       tree = parallel_installer.send(:require_tree_for_spec, spec)
-      expect(tree).to start_with("In Gemfile:\n")
+      expect(tree.start_with?("In Gemfile:\n")).to be(true)
       expect(tree).to include("mygem")
     end
   end
@@ -337,7 +393,7 @@ RSpec.describe Bundler::ParallelInstaller do
 
       old_make = ENV["MAKE"]
       ENV.delete("MAKE")
-      allow(Gem).to receive(:freebsd_platform?).and_return(true)
+      stub!(Gem, :freebsd_platform?, true)
       begin
         parallel_installer.send(:with_jobserver) do
           makeflags_during = ENV["MAKEFLAGS"]
@@ -358,7 +414,7 @@ RSpec.describe Bundler::ParallelInstaller do
 
       old_make = ENV["MAKE"]
       ENV["MAKE"] = "gmake"
-      allow(Gem).to receive(:freebsd_platform?).and_return(true)
+      stub!(Gem, :freebsd_platform?, true)
       begin
         parallel_installer.send(:with_jobserver) do
           makeflags_during = ENV["MAKEFLAGS"]

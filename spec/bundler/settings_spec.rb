@@ -4,40 +4,36 @@ require "bundler/settings"
 require "rubygems/credential_store"
 require_relative "../support/fake_credential_backend"
 
-RSpec.describe Bundler::Settings do
+Bundler::TestCase.describe Bundler::Settings do
   subject(:settings) { described_class.new(bundled_app) }
 
   describe "#set_local" do
     context "root is nil" do
       subject(:settings) { described_class.new(nil) }
 
-      before do
-        allow(Pathname).to receive(:new).and_call_original
-        allow(Pathname).to receive(:new).with(".bundle").and_return home(".bundle")
-      end
-
       it "works" do
-        subject.set_local("foo", "bar")
+        Dir.chdir(home) { subject.set_local("foo", "bar") }
 
         expect(subject["foo"]).to eq("bar")
+        expect(described_class.new(home(".bundle"))["foo"]).to eq("bar")
       end
     end
   end
 
   it "keeps the config file when the new settings cannot be dumped" do
     settings.set_local("jobs", "2")
+    settings.set_local("テスト", "3")
     config = bundled_app("config")
-    allow(Bundler::SharedHelpers).to receive(:dump_yaml).and_raise(Encoding::CompatibilityError)
 
-    expect { settings.set_local("retry", "3") }.to raise_error(Encoding::CompatibilityError)
+    expect { settings.set_local("without", "invalid\xE9".b) }.to raise_error(Encoding::CompatibilityError)
     expect(config.read).to include("BUNDLE_JOBS")
   end
 
   it "round-trips values when RubyGems replaces the serializer" do
     require "rubygems/yaml_serializer"
     # What RubyGems < 4.1 does when it reads a gemrc.
-    allow(Gem::YAMLSerializer).to receive(:load).and_raise("replaced")
-    allow(Gem::YAMLSerializer).to receive(:dump).and_raise("replaced")
+    stub!(Gem::YAMLSerializer, :load) { raise "replaced" }
+    stub!(Gem::YAMLSerializer, :dump) { raise "replaced" }
 
     settings.set_local("build.foo", "--with-a\n--with-b")
     settings.set_local("mirror.http://[::1]:8080/", "http://[::1]:9292/")
@@ -121,9 +117,10 @@ that would suck --ehhh=oh geez it looks like i might have broken bundler somehow
   describe "#global_config_file" do
     context "when $HOME is not accessible" do
       it "does not raise" do
-        expect(Bundler.rubygems).to receive(:user_home).twice.and_return(nil)
+        calls = stub!(Bundler.rubygems, :user_home, nil)
 
         expect(subject.send(:global_config_file)).to be_nil
+        expect(calls.size).to eq(2)
       end
     end
   end
@@ -178,15 +175,17 @@ that would suck --ehhh=oh geez it looks like i might have broken bundler somehow
       it "coerces an unparsable cooldown to 0 without warning here" do
         # The warning lives in CLI::Common so it fires once per command,
         # outside any Bundler.ui.silence block. See cli_common_spec.rb.
-        expect(Bundler.ui).not_to receive(:warn)
-        settings.set_local :cooldown, "abc"
-        expect(settings[:cooldown]).to be 0
+        ui = record_ui do
+          settings.set_local :cooldown, "abc"
+          expect(settings[:cooldown]).to be 0
+        end
+        expect(ui.calls(:warn)).to be_empty
       end
     end
 
     describe "#pretty_values_for" do
       it "reports a gemrc cooldown that no Bundler layer configures" do
-        allow(Gem.configuration).to receive(:each).and_yield(:cooldown, 7)
+        gemrc ":cooldown: 7"
 
         expect(settings.pretty_values_for(:cooldown)).to eq(
           ["Set in the RubyGems configuration as `:cooldown:`: 7"]
@@ -194,7 +193,7 @@ that would suck --ehhh=oh geez it looks like i might have broken bundler somehow
       end
 
       it "explains the max rule only when a Bundler layer configures one too" do
-        allow(Gem.configuration).to receive(:each).and_yield(:cooldown, 7)
+        gemrc ":cooldown: 7"
         settings.set_local :cooldown, "3"
 
         expect(settings.pretty_values_for(:cooldown).last).to eq(
@@ -203,35 +202,31 @@ that would suck --ehhh=oh geez it looks like i might have broken bundler somehow
       end
 
       it "leaves out a gemrc value that takes no part in the resolution" do
-        allow(Gem.configuration).to receive(:each).and_yield(:cooldown, "abc")
-        allow(Bundler.ui).to receive(:warn)
+        gemrc ":cooldown: abc"
 
         expect(settings.pretty_values_for(:cooldown)).to eq(["You have not configured a value for `cooldown`"])
       end
 
       it "says nothing about RubyGems when it configures no cooldown" do
-        allow(Gem.configuration).to receive(:each)
-
         expect(settings.pretty_values_for(:cooldown)).to eq(["You have not configured a value for `cooldown`"])
       end
     end
 
     describe "#stored_outside_config_files?" do
       it "is true for a cooldown only the gemrc configures" do
-        allow(Gem.configuration).to receive(:each).and_yield(:cooldown, 7)
+        gemrc ":cooldown: 7"
 
         expect(settings.stored_outside_config_files?(:cooldown)).to be true
       end
 
       it "is false for a gemrc value that takes no part in the resolution" do
-        allow(Gem.configuration).to receive(:each).and_yield(:cooldown, "abc")
-        allow(Bundler.ui).to receive(:warn)
+        gemrc ":cooldown: abc"
 
         expect(settings.stored_outside_config_files?(:cooldown)).to be false
       end
 
       it "is false for another key the gemrc knows nothing about" do
-        allow(Gem.configuration).to receive(:each).and_yield(:cooldown, 7)
+        gemrc ":cooldown: 7"
 
         expect(settings.stored_outside_config_files?(:jobs)).to be false
       end
@@ -239,51 +234,48 @@ that would suck --ehhh=oh geez it looks like i might have broken bundler somehow
 
     describe "#all_including_stored_credentials" do
       it "lists a cooldown only the gemrc configures" do
-        allow(Gem.configuration).to receive(:each).and_yield(:cooldown, 7)
+        gemrc ":cooldown: 7"
 
         expect(settings.all_including_stored_credentials).to include("cooldown")
       end
 
       it "leaves it out when the gemrc configures none" do
-        allow(Gem.configuration).to receive(:each)
-
         expect(settings.all_including_stored_credentials).not_to include("cooldown")
       end
     end
 
     describe "#rubygems_cooldown" do
       it "warns once when the gemrc value is not a number" do
-        allow(Gem.configuration).to receive(:each).and_yield(:cooldown, "abc")
+        gemrc ":cooldown: abc"
 
-        expect(Bundler.ui).to receive(:warn).with(/Invalid cooldown value "abc"/).once
-        2.times { settings.rubygems_cooldown }
+        ui = record_ui { 2.times { settings.rubygems_cooldown } }
+        expect(ui.calls(:warn).map(&:size)).to eq([1])
+        expect(ui.calls(:warn)[0][0]).to match(/Invalid cooldown value "abc"/)
       end
 
       it "stays quiet for a usable value" do
-        allow(Gem.configuration).to receive(:each).and_yield(:cooldown, 7)
+        gemrc ":cooldown: 7"
 
-        expect(Bundler.ui).not_to receive(:warn)
-        expect(settings.rubygems_cooldown).to be 7
+        ui = record_ui { expect(settings.rubygems_cooldown).to be 7 }
+        expect(ui.calls(:warn)).to be_empty
       end
 
       it "reads a value that Gem::ConfigFile#[] cannot look up" do
         # RubyGems 3.4 behaves this way. See Settings#gemrc_cooldown.
-        allow(Gem.configuration).to receive(:[]).with(:cooldown).and_return(nil)
-        allow(Gem.configuration).to receive(:each).and_yield(:cooldown, 7)
+        gemrc ":cooldown: 7"
+        stub!(Gem.configuration, :[], nil)
 
         expect(settings.rubygems_cooldown).to be 7
       end
 
       it "reads a value stored under a string key" do
-        allow(Gem.configuration).to receive(:each).and_yield("cooldown", 7)
+        gemrc "cooldown: 7"
 
         expect(settings.rubygems_cooldown).to be 7
       end
     end
 
     describe "#cooldown_for" do
-      before { allow(settings).to receive(:rubygems_cooldown).and_return(nil) }
-
       it "is nil when nothing is configured" do
         expect(settings.cooldown_for).to be_nil
       end
@@ -306,13 +298,13 @@ that would suck --ehhh=oh geez it looks like i might have broken bundler somehow
 
       context "when RubyGems configures a cooldown too" do
         it "uses it when Bundler configures none" do
-          allow(settings).to receive(:rubygems_cooldown).and_return(7)
+          gemrc ":cooldown: 7"
 
           expect(settings.cooldown_for).to be 7
         end
 
         it "takes the longer of the two" do
-          allow(settings).to receive(:rubygems_cooldown).and_return(7)
+          gemrc ":cooldown: 7"
           settings.set_local :cooldown, "3"
 
           expect(settings.cooldown_for).to be 7
@@ -323,38 +315,39 @@ that would suck --ehhh=oh geez it looks like i might have broken bundler somehow
         end
 
         it "raises a per-source value to it" do
-          allow(settings).to receive(:rubygems_cooldown).and_return(7)
+          gemrc ":cooldown: 7"
 
           expect(settings.cooldown_for(3)).to be 7
         end
 
         it "leaves a longer per-source value alone" do
-          allow(settings).to receive(:rubygems_cooldown).and_return(7)
+          gemrc ":cooldown: 7"
 
           expect(settings.cooldown_for(14)).to be 14
         end
 
         it "counts a configured 0 as a value rather than as unset" do
-          allow(settings).to receive(:rubygems_cooldown).and_return(7)
+          gemrc ":cooldown: 7"
           settings.set_local :cooldown, "0"
 
           expect(settings.cooldown_for).to be 7
 
-          allow(settings).to receive(:rubygems_cooldown).and_return(0)
+          gemrc ":cooldown: 0"
+          settings = described_class.new(bundled_app)
           settings.set_local :cooldown, "7"
 
           expect(settings.cooldown_for).to be 7
         end
 
         it "ignores a value that is not a number" do
-          allow(settings).to receive(:rubygems_cooldown).and_return("abc")
+          gemrc ":cooldown: abc"
           settings.set_local :cooldown, "7"
 
           expect(settings.cooldown_for).to be 7
         end
 
         it "lets --cooldown win outright so 0 bypasses it" do
-          allow(settings).to receive(:rubygems_cooldown).and_return(7)
+          gemrc ":cooldown: 7"
 
           settings.temporary(cooldown: 0) do
             expect(settings.cooldown_for(14)).to be 0
@@ -386,19 +379,20 @@ that would suck --ehhh=oh geez it looks like i might have broken bundler somehow
     end
 
     context "when it's not possible to create the settings directory" do
-      it "raises an PermissionError with explanation" do
-        settings_dir = settings.send(:local_config_file).dirname
-        expect(::Bundler::FileUtils).to receive(:mkdir_p).with(settings_dir).
-          and_raise(Errno::EACCES.new(settings_dir.to_s))
+      it "raises an PermissionError with explanation", :permissions do
+        settings_dir = bundled_app("unwritable/.bundle")
+        settings_dir.dirname.mkpath
+        settings_dir.dirname.chmod(0o555)
+        settings = described_class.new(settings_dir)
         expect { settings.set_local :frozen, "1" }.
-          to raise_error(Bundler::PermissionError, /#{settings_dir}/)
+          to raise_error(Bundler::PermissionError, /create `#{settings_dir}`/)
       end
     end
   end
 
   describe "#temporary" do
     it "reset after used" do
-      allow(Bundler::SharedHelpers).to receive(:find_gemfile).and_return(bundled_app_gemfile)
+      ENV["BUNDLE_GEMFILE"] = bundled_app_gemfile.to_s
 
       Bundler.settings.set_command_option :no_install, true
 
@@ -430,12 +424,13 @@ that would suck --ehhh=oh geez it looks like i might have broken bundler somehow
 
   describe "#set_global" do
     context "when it's not possible to write to create the settings directory" do
-      it "raises an PermissionError with explanation" do
-        settings_dir = settings.send(:global_config_file).dirname
-        expect(::Bundler::FileUtils).to receive(:mkdir_p).with(settings_dir).
-          and_raise(Errno::EACCES.new(settings_dir.to_s))
+      it "raises an PermissionError with explanation", :permissions do
+        settings_dir = tmp("unwritable/.bundle")
+        settings_dir.dirname.mkpath
+        settings_dir.dirname.chmod(0o555)
+        ENV["BUNDLE_USER_HOME"] = settings_dir.to_s
         expect { settings.set_global(:frozen, "1") }.
-          to raise_error(Bundler::PermissionError, /#{settings_dir}/)
+          to raise_error(Bundler::PermissionError, /create `#{settings_dir}`/)
       end
     end
   end
@@ -720,9 +715,7 @@ that would suck --ehhh=oh geez it looks like i might have broken bundler somehow
         # Written straight to the config file so the store never holds it.
         # Resolution must then be exactly what it was before the store
         # existed, with local beating env.
-        allow(settings).to receive(:active_credential_store).and_return(nil)
-        settings.set_local "other.example.org", "local:pass"
-        allow(settings).to receive(:active_credential_store).and_call_original
+        bundle_config({ "BUNDLE_OTHER__EXAMPLE__ORG" => "local:pass" }, bundled_app("config"))
 
         ENV["BUNDLE_OTHER__EXAMPLE__ORG"] = "env:pass"
         env_settings = Bundler::Settings.new(bundled_app)
@@ -741,10 +734,10 @@ that would suck --ehhh=oh geez it looks like i might have broken bundler somehow
 
       it "prefers the credential_store over a stale local config value" do
         # A plain-text credential left in the config file before the store
-        # was enabled, simulated by routing this one write to the file.
-        allow(settings).to receive(:active_credential_store).and_return(nil)
-        settings.set_local "gemserver.example.org", "stale:value"
-        allow(settings).to receive(:active_credential_store).and_call_original
+        # was enabled.
+        bundle_config({ "BUNDLE_GEMSERVER__EXAMPLE__ORG" => "stale:value" }, bundled_app("config"))
+        settings = described_class.new(bundled_app)
+        expect(settings.locations("gemserver.example.org")[:local]).to eq("stale:value")
 
         settings.set_local "gemserver.example.org", credentials
 
@@ -828,25 +821,25 @@ that would suck --ehhh=oh geez it looks like i might have broken bundler somehow
       before { settings.set_local "credential_store", "false" }
 
       it "does not consult a credential store" do
-        expect(Gem::CredentialStore).not_to receive(:for)
+        lookups = stub!(Gem::CredentialStore, :for)
         expect(settings.credentials_for(uri)).to be_nil
+        expect(lookups).to be_empty
       end
     end
 
     context "when the paired RubyGems has no credential store" do
       before do
         settings.set_local "credential_store", "true"
-        allow(settings).to receive(:require).and_call_original
-        allow(settings).to receive(:require).with("rubygems/credential_store").and_raise(LoadError)
+        stub!(settings, :require) {|path| path == "rubygems/credential_store" ? raise(LoadError) : require(path) }
       end
 
       it "warns once and falls back to the config file without raising" do
-        allow(Bundler.ui).to receive(:warn)
+        ui = record_ui do
+          expect { settings.set_local "gemserver.example.org", "username:password" }.not_to raise_error
+          expect(settings.credentials_for(uri)).to eq("username:password")
+        end
 
-        expect { settings.set_local "gemserver.example.org", "username:password" }.not_to raise_error
-        expect(settings.credentials_for(uri)).to eq("username:password")
-
-        expect(Bundler.ui).to have_received(:warn).once
+        expect(ui.calls(:warn).size).to eq(1)
       end
     end
   end
@@ -883,12 +876,11 @@ that would suck --ehhh=oh geez it looks like i might have broken bundler somehow
 
     it "names the host and the file it fell back to when the store write fails" do
       Gem::CredentialStore.instance = Gem::CredentialStore.new(backend: nil)
-      allow(Bundler.ui).to receive(:warn)
 
-      settings.set_local "gemserver.example.org", "username:password"
+      ui = record_ui { settings.set_local "gemserver.example.org", "username:password" }
 
-      expect(Bundler.ui).to have_received(:warn).
-        with(%r{credential for gemserver\.example\.org .* #{Regexp.escape(bundled_app.to_s)}/config in plain text}m)
+      expect(ui.calls(:warn).map(&:size)).to eq([1])
+      expect(ui.calls(:warn)[0][0]).to match(%r{credential for gemserver\.example\.org .* #{Regexp.escape(bundled_app.to_s)}/config in plain text}m)
     end
 
     it "warns when the credential cannot be removed from the credential_store" do
@@ -900,11 +892,11 @@ that would suck --ehhh=oh geez it looks like i might have broken bundler somehow
         end
       end.new
       Gem::CredentialStore.instance = Gem::CredentialStore.new(backend: refusing)
-      allow(Bundler.ui).to receive(:warn)
 
-      settings.set_local "gemserver.example.org", nil
+      ui = record_ui { settings.set_local "gemserver.example.org", nil }
 
-      expect(Bundler.ui).to have_received(:warn).with(/Could not remove the credential for gemserver\.example\.org/)
+      expect(ui.calls(:warn).map(&:size)).to eq([1])
+      expect(ui.calls(:warn)[0][0]).to match(/Could not remove the credential for gemserver\.example\.org/)
     end
 
     it "says the store was unreachable rather than claiming a removal" do
@@ -912,12 +904,12 @@ that would suck --ehhh=oh geez it looks like i might have broken bundler somehow
       # a clean removal would be a lie, and reporting a failure would be one
       # too, so the warning says which it is.
       Gem::CredentialStore.instance = Gem::CredentialStore.new(backend: nil)
-      allow(Bundler.ui).to receive(:warn)
 
-      settings.set_local "gemserver.example.org", nil
+      ui = record_ui { settings.set_local "gemserver.example.org", nil }
 
-      expect(Bundler.ui).to have_received(:warn).with(/enabled but unavailable/)
-      expect(Bundler.ui).not_to have_received(:warn).with(/Could not remove/)
+      expect(ui.calls(:warn).map(&:size)).to eq([1])
+      expect(ui.calls(:warn)[0][0]).to match(/enabled but unavailable/)
+      expect(ui.messages(:warn)).not_to include(/Could not remove/)
     end
 
     it "removes the stored credential when the same host is set to a value it cannot store" do
@@ -935,12 +927,13 @@ that would suck --ehhh=oh geez it looks like i might have broken bundler somehow
     it "routes credential store warnings to Bundler.ui" do
       # Bundler replaces Gem.ui with a Gem::SilentUI subclass, so a warning
       # left on Gem.ui would never reach the user during a bundle command.
-      allow(Bundler.ui).to receive(:warn)
-      settings.set_local "gemserver.example.org", "username:password"
+      ui = record_ui do
+        settings.set_local "gemserver.example.org", "username:password"
 
-      Gem::CredentialStore.warn_once "store trouble"
+        Gem::CredentialStore.warn_once "store trouble"
+      end
 
-      expect(Bundler.ui).to have_received(:warn).with("store trouble")
+      expect(ui.calls(:warn)).to eq([["store trouble"]])
     end
 
     it "lists stored credentials by key" do
@@ -1017,20 +1010,20 @@ that would suck --ehhh=oh geez it looks like i might have broken bundler somehow
 
     it "falls back to the local config file and warns when the credential_store write fails" do
       Gem::CredentialStore.instance = Gem::CredentialStore.new(backend: nil)
-      allow(Bundler.ui).to receive(:warn)
 
-      settings.set_local "gemserver.example.org", "username:password"
+      ui = record_ui do
+        settings.set_local "gemserver.example.org", "username:password"
 
-      expect(settings["gemserver.example.org"]).to eq("username:password")
-      expect(Bundler.ui).to have_received(:warn).once
+        expect(settings["gemserver.example.org"]).to eq("username:password")
+      end
+      expect(ui.calls(:warn).size).to eq(1)
     end
 
     it "removes a stale plaintext credential from the config file once it moves to the store" do
       # written to the config file before the store took over
-      allow(settings).to receive(:active_credential_store).and_return(nil)
-      settings.set_local "gemserver.example.org", "old:secret"
+      bundle_config({ "BUNDLE_GEMSERVER__EXAMPLE__ORG" => "old:secret" }, bundled_app("config"))
+      settings = described_class.new(bundled_app)
       expect(settings.locations("gemserver.example.org")[:local]).to eq("old:secret")
-      allow(settings).to receive(:active_credential_store).and_call_original
 
       settings.set_local "gemserver.example.org", "new:secret"
 
@@ -1116,18 +1109,18 @@ that would suck --ehhh=oh geez it looks like i might have broken bundler somehow
         # BUNDLE_MY-PERSONAL-SERVER__ORG: my-personal-server.org
       C
 
-      expect(Bundler.ui).not_to receive(:warn)
-      expect(settings.all).to be_empty
+      ui = record_ui { expect(settings.all).to be_empty }
+      expect(ui.calls(:warn)).to be_empty
     end
 
     it "converts older keys with dashes" do
       bundle_config("BUNDLE_MY-PERSONAL-SERVER__ORG" => "my-personal-server.org")
-      expect(Bundler.ui).to receive(:warn).with(
+      ui = record_ui { expect(settings["my-personal-server.org"]).to eq("my-personal-server.org") }
+      expect(ui.calls(:warn)).to eq([[
         "Your #{bundled_app(".bundle/config")} config includes `BUNDLE_MY-PERSONAL-SERVER__ORG`, which contains the dash character (`-`).\n" \
         "This is deprecated, because configuration through `ENV` should be possible, but `ENV` keys cannot include dashes.\n" \
-        "Please edit #{bundled_app(".bundle/config")} and replace any dashes in configuration keys with a triple underscore (`___`)."
-      )
-      expect(settings["my-personal-server.org"]).to eq("my-personal-server.org")
+        "Please edit #{bundled_app(".bundle/config")} and replace any dashes in configuration keys with a triple underscore (`___`).",
+      ]])
     end
 
     it "reads newer keys format properly" do

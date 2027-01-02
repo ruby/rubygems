@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-RSpec.describe "bundle install with groups" do
+Bundler::TestCase.describe "bundle install with groups" do
   describe "installing with no options" do
     before :each do
       install_gemfile <<-G
@@ -101,6 +101,8 @@ RSpec.describe "bundle install with groups" do
       end
 
       it "excludes a group with a non-ASCII name without a UTF-8 locale" do
+        skip "RubyGems 4.0 reads the Bundler config in the locale encoding" if exercised_rubygems_version.segments.first(2) == [4, 0]
+
         gemfile <<-G
           source "https://gem.repo1"
           gem "myrack"

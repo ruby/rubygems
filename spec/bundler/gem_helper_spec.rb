@@ -3,7 +3,7 @@
 require "rake"
 require "bundler/gem_helper"
 
-RSpec.describe Bundler::GemHelper do
+Bundler::TestCase.describe Bundler::GemHelper do
   let(:app_name) { "lorem__ipsum" }
   let(:app_path) { bundled_app app_name }
   let(:app_gemspec_path) { app_path.join("#{app_name}.gemspec") }
@@ -26,12 +26,12 @@ RSpec.describe Bundler::GemHelper do
     context "fails" do
       it "when there is no gemspec" do
         FileUtils.rm app_gemspec_path
-        expect { subject }.to raise_error(/Unable to determine name/)
+        expect { subject }.to raise_error(Exception, /Unable to determine name/)
       end
 
       it "when there are two gemspecs and the name isn't specified" do
         FileUtils.touch app_path.join("#{app_name}-2.gemspec")
-        expect { subject }.to raise_error(/Unable to determine name/)
+        expect { subject }.to raise_error(Exception, /Unable to determine name/)
       end
     end
 
@@ -57,22 +57,35 @@ RSpec.describe Bundler::GemHelper do
   end
 
   context "gem management" do
-    def mock_confirm_message(message)
-      expect(Bundler.ui).to receive(:confirm).with(message)
+    def build_message(name, version)
+      "#{name} #{version} built to pkg/#{name}-#{version}.gem."
     end
 
-    def mock_build_message(name, version)
-      message = "#{name} #{version} built to pkg/#{name}-#{version}.gem."
-      mock_confirm_message message
-    end
-
-    def mock_checksum_message(name, version)
-      message = "#{name} #{version} checksum written to checksums/#{name}-#{version}.gem.sha512."
-      mock_confirm_message message
+    def checksum_message(name, version)
+      "#{name} #{version} checksum written to checksums/#{name}-#{version}.gem.sha512."
     end
 
     def sha512_hexdigest(path)
       Digest::SHA512.file(path).hexdigest
+    end
+
+    # Makes the helper run +code+ for `gem push`, and the real `gem` otherwise.
+    def fake_gem_push(code = "File.write(#{tmp("pushed").to_s.dump}, ARGV.join(\"\\n\"))")
+      fake_gem = tmp("fake_gem.rb")
+      fake_gem.write(<<~RUBY)
+        if ARGV.first == "push"
+          #{code}
+        else
+          require "rubygems/gem_runner"
+          Gem::GemRunner.new.run(ARGV)
+        end
+      RUBY
+      ENV["GEM_COMMAND"] = "#{Gem.ruby} #{fake_gem}"
+    end
+
+    # The arguments of the `gem push` that fake_gem_push has recorded.
+    def pushed
+      tmp("pushed").readlines(chomp: true)
     end
 
     subject! { Bundler::GemHelper.new(app_path) }
@@ -115,7 +128,7 @@ RSpec.describe Bundler::GemHelper do
             task_names.each do |name|
               skip "Rake::FileTask '#{name}' exists" if File.exist?(name)
               expect { Rake.application[name] }.
-                to raise_error(/^Don't know how to build task '#{name}'/)
+                to raise_error(Exception, /^Don't know how to build task '#{name}'/)
             end
           end
         end
@@ -144,34 +157,38 @@ RSpec.describe Bundler::GemHelper do
         it "raises an error with appropriate message" do
           # break the gemspec by adding back the TODOs
           File.open(app_gemspec_path, "w") {|file| file << app_gemspec_content }
-          expect { subject.build_gem }.to raise_error(/TODO/)
+          expect { subject.build_gem }.to raise_error(Exception, /TODO/)
         end
       end
 
       context "when build was successful" do
         it "creates .gem file" do
-          mock_build_message app_name, app_version
-          subject.build_gem
+          ui = record_ui { subject.build_gem }
+          expect(ui.calls(:confirm)).to eq([[build_message(app_name, app_version)]])
           expect(app_gem_path).to exist
         end
       end
 
       context "when building in the current working directory" do
         it "creates .gem file" do
-          mock_build_message app_name, app_version
-          Dir.chdir app_path do
-            Bundler::GemHelper.new.build_gem
+          ui = record_ui do
+            Dir.chdir app_path do
+              Bundler::GemHelper.new.build_gem
+            end
           end
+          expect(ui.calls(:confirm)).to eq([[build_message(app_name, app_version)]])
           expect(app_gem_path).to exist
         end
       end
 
       context "when building in a location relative to the current working directory" do
         it "creates .gem file" do
-          mock_build_message app_name, app_version
-          Dir.chdir File.dirname(app_path) do
-            Bundler::GemHelper.new(File.basename(app_path)).build_gem
+          ui = record_ui do
+            Dir.chdir File.dirname(app_path) do
+              Bundler::GemHelper.new(File.basename(app_path)).build_gem
+            end
           end
+          expect(ui.calls(:confirm)).to eq([[build_message(app_name, app_version)]])
           expect(app_gem_path).to exist
         end
       end
@@ -181,40 +198,41 @@ RSpec.describe Bundler::GemHelper do
       it "calculates SHA512 of the content" do
         FileUtils.mkdir_p(app_gem_dir)
         File.write(app_gem_path, "")
-        mock_checksum_message app_name, app_version
-        subject.build_checksum(app_gem_path)
-        expect(File.read(app_sha_path).chomp).to eql(Digest::SHA512.hexdigest(""))
+        ui = record_ui { subject.build_checksum(app_gem_path) }
+        expect(ui.calls(:confirm)).to eq([[checksum_message(app_name, app_version)]])
+        expect(File.read(app_sha_path).chomp).to eq(Digest::SHA512.hexdigest(""))
       end
 
       context "when build was successful" do
         it "creates .sha512 file" do
-          mock_build_message app_name, app_version
-          mock_checksum_message app_name, app_version
-          subject.build_checksum
+          ui = record_ui { subject.build_checksum }
+          expect(ui.calls(:confirm)).to eq([[build_message(app_name, app_version)], [checksum_message(app_name, app_version)]])
           expect(app_sha_path).to exist
-          expect(File.read(app_sha_path).chomp).to eql(sha512_hexdigest(app_gem_path))
+          expect(File.read(app_sha_path).chomp).to eq(sha512_hexdigest(app_gem_path))
         end
       end
       context "when building in the current working directory" do
         it "creates a .sha512 file" do
-          mock_build_message app_name, app_version
-          mock_checksum_message app_name, app_version
-          Dir.chdir app_path do
-            Bundler::GemHelper.new.build_checksum
+          ui = record_ui do
+            Dir.chdir app_path do
+              Bundler::GemHelper.new.build_checksum
+            end
           end
+          expect(ui.calls(:confirm)).to eq([[build_message(app_name, app_version)], [checksum_message(app_name, app_version)]])
           expect(app_sha_path).to exist
-          expect(File.read(app_sha_path).chomp).to eql(sha512_hexdigest(app_gem_path))
+          expect(File.read(app_sha_path).chomp).to eq(sha512_hexdigest(app_gem_path))
         end
       end
       context "when building in a location relative to the current working directory" do
         it "creates a .sha512 file" do
-          mock_build_message app_name, app_version
-          mock_checksum_message app_name, app_version
-          Dir.chdir File.dirname(app_path) do
-            Bundler::GemHelper.new(File.basename(app_path)).build_checksum
+          ui = record_ui do
+            Dir.chdir File.dirname(app_path) do
+              Bundler::GemHelper.new(File.basename(app_path)).build_checksum
+            end
           end
+          expect(ui.calls(:confirm)).to eq([[build_message(app_name, app_version)], [checksum_message(app_name, app_version)]])
           expect(app_sha_path).to exist
-          expect(File.read(app_sha_path).chomp).to eql(sha512_hexdigest(app_gem_path))
+          expect(File.read(app_sha_path).chomp).to eq(sha512_hexdigest(app_gem_path))
         end
       end
     end
@@ -222,9 +240,8 @@ RSpec.describe Bundler::GemHelper do
     describe "#install_gem" do
       context "when installation was successful" do
         it "gem is installed" do
-          mock_build_message app_name, app_version
-          mock_confirm_message "#{app_name} (#{app_version}) installed."
-          subject.install_gem(nil, :local)
+          ui = record_ui { subject.install_gem(nil, :local) }
+          expect(ui.calls(:confirm)).to eq([[build_message(app_name, app_version)], ["#{app_name} (#{app_version}) installed."]])
           expect(app_gem_path).to exist
           installed_gems_list
           expect(out).to include("#{app_name} (#{app_version})")
@@ -234,12 +251,9 @@ RSpec.describe Bundler::GemHelper do
       context "when installation fails" do
         it "raises an error with appropriate message" do
           # create empty gem file in order to simulate install failure
-          allow(subject).to receive(:build_gem) do
-            FileUtils.mkdir_p(app_gem_dir)
-            FileUtils.touch app_gem_path
-            app_gem_path
-          end
-          expect { subject.install_gem }.to raise_error(/Running `#{gem_bin} install #{app_gem_path}` failed/)
+          FileUtils.mkdir_p(app_gem_dir)
+          FileUtils.touch app_gem_path
+          expect { subject.install_gem(app_gem_path) }.to raise_error(Exception, /Running `#{gem_bin} install #{app_gem_path}` failed/)
         end
       end
     end
@@ -262,22 +276,18 @@ RSpec.describe Bundler::GemHelper do
         git("config user.name \"name\"", app_path)
         git("config commit.gpgsign false", app_path)
         git("config push.default simple", app_path)
-
-        # silence messages
-        allow(Bundler.ui).to receive(:confirm)
-        allow(Bundler.ui).to receive(:error)
       end
 
       context "fails" do
         it "when there are unstaged files" do
           expect { Rake.application["release"].invoke }.
-            to raise_error("There are files that need to be committed first.")
+            to raise_error(Exception, "There are files that need to be committed first.")
         end
 
         it "when there are uncommitted files" do
           git("add .", app_path)
           expect { Rake.application["release"].invoke }.
-            to raise_error("There are files that need to be committed first.")
+            to raise_error(Exception, "There are files that need to be committed first.")
         end
 
         it "when there is no git remote" do
@@ -295,25 +305,44 @@ RSpec.describe Bundler::GemHelper do
         end
 
         context "on releasing" do
-          before do
-            mock_build_message app_name, app_version
-            mock_confirm_message "Tagged v#{app_version}."
-            mock_confirm_message "Pushed git commits and release tag."
+          let(:release_messages) do
+            [
+              [build_message(app_name, app_version)],
+              ["Tagged v#{app_version}."],
+              ["Pushed git commits and release tag."],
+              ["Pushed #{app_name} #{app_version} to http://example.org"],
+            ]
+          end
+          let(:push_arguments) { ["push", app_gem_path.to_s, "--host", "http://example.org"] }
 
+          before do
             git("push -u origin main", app_path)
           end
 
           it "calls rubygem_push with proper arguments" do
-            expect(subject).to receive(:rubygem_push).with(app_gem_path.to_s)
+            fake_gem_push
 
-            Rake.application["release"].invoke
+            ui = record_ui { Rake.application["release"].invoke }
+            expect(ui.calls(:confirm)).to eq(release_messages)
+            expect(pushed).to eq(push_arguments)
           end
 
           it "uses Kernel.system" do
-            cmd = gem_bin.shellsplit
-            expect(Kernel).to receive(:system).with(*cmd, "push", app_gem_path.to_s, "--host", "http://example.org").and_return(true)
+            fake_gem_push "puts ARGV"
 
-            Rake.application["release"].invoke
+            # The output of `gem push` can be a prompt, so it must reach the
+            # stdout of this process
+            ui = nil
+            stdout = $stdout.dup
+            File.open(tmp("stdout"), "w") do |file|
+              $stdout.reopen(file)
+              ui = record_ui { Rake.application["release"].invoke }
+            ensure
+              $stdout.reopen(stdout)
+            end
+
+            expect(ui.calls(:confirm)).to eq(release_messages)
+            expect(tmp("stdout").readlines(chomp: true)).to eq(push_arguments)
           end
 
           it "also works when releasing from an ambiguous reference" do
@@ -321,45 +350,55 @@ RSpec.describe Bundler::GemHelper do
             git("checkout -b v#{app_version}", app_path)
             git("push -u origin v#{app_version}", app_path)
 
-            expect(subject).to receive(:rubygem_push).with(app_gem_path.to_s)
+            fake_gem_push
 
-            Rake.application["release"].invoke
+            ui = record_ui { Rake.application["release"].invoke }
+            expect(ui.calls(:confirm)).to eq(release_messages)
+            expect(pushed).to eq(push_arguments)
           end
 
           it "also works with releasing from a branch not yet pushed" do
             git("checkout -b module_function", app_path)
 
-            expect(subject).to receive(:rubygem_push).with(app_gem_path.to_s)
+            fake_gem_push
 
-            Rake.application["release"].invoke
+            ui = record_ui { Rake.application["release"].invoke }
+            expect(ui.calls(:confirm)).to eq(release_messages)
+            expect(pushed).to eq(push_arguments)
           end
         end
 
         context "on releasing with a custom tag prefix" do
           before do
             Bundler::GemHelper.tag_prefix = "foo-"
-            mock_build_message app_name, app_version
-            mock_confirm_message "Pushed git commits and release tag."
-
             git("push -u origin main", app_path)
-            expect(subject).to receive(:rubygem_push).with(app_gem_path.to_s)
+            fake_gem_push
           end
 
           it "prepends the custom prefix to the tag" do
-            mock_confirm_message "Tagged foo-v#{app_version}."
-
-            Rake.application["release"].invoke
+            ui = record_ui { Rake.application["release"].invoke }
+            expect(ui.calls(:confirm)).to eq([
+              [build_message(app_name, app_version)],
+              ["Tagged foo-v#{app_version}."],
+              ["Pushed git commits and release tag."],
+              ["Pushed #{app_name} #{app_version} to http://example.org"],
+            ])
+            expect(pushed).to eq(["push", app_gem_path.to_s, "--host", "http://example.org"])
           end
         end
 
         it "even if tag already exists" do
-          mock_build_message app_name, app_version
-          mock_confirm_message "Tag v#{app_version} has already been created."
-          expect(subject).to receive(:rubygem_push).with(app_gem_path.to_s)
+          fake_gem_push
 
           git("tag -a -m \"Version #{app_version}\" v#{app_version}", app_path)
 
-          Rake.application["release"].invoke
+          ui = record_ui { Rake.application["release"].invoke }
+          expect(ui.calls(:confirm)).to eq([
+            [build_message(app_name, app_version)],
+            ["Tag v#{app_version} has already been created."],
+            ["Pushed #{app_name} #{app_version} to http://example.org"],
+          ])
+          expect(pushed).to eq(["push", app_gem_path.to_s, "--host", "http://example.org"])
         end
       end
     end
@@ -370,7 +409,7 @@ RSpec.describe Bundler::GemHelper do
       before(:each) do
         Rake.application = Rake::Application.new
         subject.install
-        allow(subject).to receive(:sh_with_input)
+        fake_gem_push
       end
 
       after(:each) do
@@ -382,21 +421,12 @@ RSpec.describe Bundler::GemHelper do
         git("config user.email \"you@example.com\"", app_path)
         git("config user.name \"name\"", app_path)
         git("config push.gpgsign simple", app_path)
-
-        # silence messages
-        allow(Bundler.ui).to receive(:confirm)
-        allow(Bundler.ui).to receive(:error)
-
-        credentials = double("credentials", "file?" => true)
-        allow(Bundler.user_home).to receive(:join).
-          with(".gem/credentials").and_return(credentials)
-        allow(Bundler.user_home).to receive(:join).and_call_original
       end
 
       describe "success messaging" do
         context "No allowed_push_host set" do
           before do
-            allow(subject).to receive(:allowed_push_host).and_return(nil)
+            subject.gemspec.metadata = {}
           end
 
           around do |example|
@@ -412,9 +442,8 @@ RSpec.describe Bundler::GemHelper do
             let(:rubygems_host_env) { "https://custom.env.gemhost.com" }
 
             it "should report successful push to the host from the environment" do
-              mock_confirm_message "Pushed #{app_name} #{app_version} to #{rubygems_host_env}"
-
-              Rake.application["release:rubygem_push"].invoke
+              ui = record_ui { Rake.application["release:rubygem_push"].invoke }
+              expect(ui.calls(:confirm)).to eq([[build_message(app_name, app_version)], ["Pushed #{app_name} #{app_version} to #{rubygems_host_env}"]])
             end
           end
 
@@ -422,9 +451,8 @@ RSpec.describe Bundler::GemHelper do
             let(:rubygems_host_env) { nil }
 
             it "should report successful push to rubygems.org" do
-              mock_confirm_message "Pushed #{app_name} #{app_version} to rubygems.org"
-
-              Rake.application["release:rubygem_push"].invoke
+              ui = record_ui { Rake.application["release:rubygem_push"].invoke }
+              expect(ui.calls(:confirm)).to eq([[build_message(app_name, app_version)], ["Pushed #{app_name} #{app_version} to rubygems.org"]])
             end
           end
 
@@ -432,22 +460,20 @@ RSpec.describe Bundler::GemHelper do
             let(:rubygems_host_env) { "" }
 
             it "should report successful push to rubygems.org" do
-              mock_confirm_message "Pushed #{app_name} #{app_version} to rubygems.org"
-
-              Rake.application["release:rubygem_push"].invoke
+              ui = record_ui { Rake.application["release:rubygem_push"].invoke }
+              expect(ui.calls(:confirm)).to eq([[build_message(app_name, app_version)], ["Pushed #{app_name} #{app_version} to rubygems.org"]])
             end
           end
         end
 
         context "allowed_push_host set in gemspec" do
           before do
-            allow(subject).to receive(:allowed_push_host).and_return("https://my.gemhost.com")
+            subject.gemspec.metadata = { "allowed_push_host" => "https://my.gemhost.com" }
           end
 
           it "should report successful push to the allowed gem host" do
-            mock_confirm_message "Pushed #{app_name} #{app_version} to https://my.gemhost.com"
-
-            Rake.application["release:rubygem_push"].invoke
+            ui = record_ui { Rake.application["release:rubygem_push"].invoke }
+            expect(ui.calls(:confirm)).to eq([[build_message(app_name, app_version)], ["Pushed #{app_name} #{app_version} to https://my.gemhost.com"]])
           end
         end
       end

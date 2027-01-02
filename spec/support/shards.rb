@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# This classifies test files into 4 shards by running `bin/rspec --profile 10000`
+# This classifies test files into 4 shards by the times that `bin/test-unit <file> --verbose=verbose` shows,
 # to ensure balanced execution times. When adding new test files, it is recommended to
 # re-aggregate and adjust the shards to keep them balanced.
 # For now, please add new files to shard 'shard_d'.
@@ -61,9 +61,11 @@ module Spec
         "spec/install/gemfile/git_extensions_spec.rb",
         "spec/install/gems/standalone_spec.rb",
         "spec/commands/lock_spec.rb",
+        "spec/commands/outdated_spec.rb",
         "spec/cache/gems_spec.rb",
         "spec/other/major_deprecation_spec.rb",
         "spec/install/gems/dependency_api_spec.rb",
+        "spec/install/gems/resolving_spec.rb",
         "spec/install/gemfile/gemspec_spec.rb",
         "spec/plugins/install_spec.rb",
         "spec/commands/binstubs_spec.rb",
@@ -103,6 +105,7 @@ module Spec
         "spec/commands/newgem_options_spec.rb",
         "spec/commands/exec_spec.rb",
         "spec/commands/clean_spec.rb",
+        "spec/commands/outdated_filters_spec.rb",
         "spec/commands/platform_spec.rb",
         "spec/cache/git_spec.rb",
         "spec/install/gemfile/groups_spec.rb",
@@ -148,8 +151,6 @@ module Spec
         "spec/bundler/rubygems_ext_spec.rb",
         "spec/bundler/resolver/cooldown_spec.rb",
         "spec/install/cooldown_spec.rb",
-        "spec/commands/outdated_spec.rb",
-        "spec/commands/outdated_filters_spec.rb",
         "spec/commands/update_spec.rb",
         "spec/commands/update_scenarios_spec.rb",
         "spec/install/deploy_spec.rb",
@@ -157,7 +158,6 @@ module Spec
         "spec/runtime/self_management_spec.rb",
         "spec/install/gemfile/specific_platform_spec.rb",
         "spec/commands/info_spec.rb",
-        "spec/install/gems/resolving_spec.rb",
         "spec/install/gemfile/platform_spec.rb",
         "spec/bundler/gem_helper_spec.rb",
         "spec/install/global_cache_spec.rb",
@@ -206,7 +206,20 @@ module Spec
         "spec/bundler/self_manager_spec.rb",
         "spec/install/gemfile/content_addressable_spec.rb",
         "spec/update/security_policy_spec.rb",
+        "spec/other/in_process_spec.rb",
+        "spec/other/stubs_spec.rb",
+        "spec/other/expect_spec.rb",
+        "spec/other/example_group_spec.rb",
+        "spec/bundler/definition/overrides_spec.rb",
+        "spec/bundler/definition/platforms_spec.rb",
+        "spec/bundler/definition/to_lock_spec.rb",
+        "spec/bundler/definition/unlock_spec.rb",
       ],
     }.freeze
+
+    # The tags for `--tag shard_a` and so on.
+    def self.tags(path)
+      EXAMPLE_MAPPINGS.filter_map {|tag, files| [tag, true] if path.end_with?(*files) }.to_h
+    end
   end
 end

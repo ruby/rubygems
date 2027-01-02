@@ -1,6 +1,6 @@
 # AGENTS.md
 
-RubyGems (`lib/rubygems/`, tested with test-unit in `test/`) and Bundler (`lib/bundler/`, tested with RSpec in `spec/`) share this repository. There is no root `Gemfile`. Run `bin/rake setup` instead of `bundle install`. Contributor documentation is in `CONTRIBUTING.md` and `doc/`.
+RubyGems (`lib/rubygems/`, tested in `test/`) and Bundler (`lib/bundler/`, tested in `spec/`) share this repository. Both run on test-unit. The specs in `spec/` look like RSpec, but `spec/support/example_group.rb` and `spec/support/expect.rb` provide the parts of its syntax that they use, and the RSpec gems are not installed. There is no root `Gemfile`. Run `bin/rake setup` instead of `bundle install`. Contributor documentation is in `CONTRIBUTING.md` and `doc/`.
 
 ## Before you start
 

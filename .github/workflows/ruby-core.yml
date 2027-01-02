@@ -22,7 +22,7 @@ jobs:
       fail-fast: false
       matrix:
         target: [Rubygems, Bundler]
-        branch: [ruby_3_4, ruby_4_0, master]
+        branch: [ruby_3_4, ruby_4_0, ruby_4_1, master]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -30,7 +30,7 @@ jobs:
           path: ruby/ruby
           ref: ${{ matrix.branch }}
           persist-credentials: false
-      - uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1.345.0
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           ruby-version: 3.4
           bundler: none
@@ -67,6 +67,7 @@ jobs:
         run: |
           sed -i 's|/bundler/spec"|/spec"|g' tool/sync_default_gems.rb
           sed -i 's|/bundler/bin/|/bin/|g' tool/sync_default_gems.rb
+          sed -i 's|bin/parallel_rspec|bin/test-unit|g' tool/sync_default_gems.rb
           sed -i 's|upstream}/bundler/lib/|upstream}/lib/|g' tool/sync_default_gems.rb
           sed -i 's|upstream}/bundler/exe/|upstream}/exe/|g' tool/sync_default_gems.rb
           sed -i 's|upstream}/bundler/bundler.gemspec|upstream}/bundler.gemspec|g' tool/sync_default_gems.rb
@@ -75,6 +76,7 @@ jobs:
       - name: Adjust sync tool for the legacy Bundler layout (ruby_4_0)
         run: |
           sed -i 's|\["bundler/spec", "spec/bundler"\]|["spec", "spec/bundler"]|' tool/sync_default_gems.rb
+          sed -i 's|"parallel_rspec", "rspec"|"test-unit"|' tool/sync_default_gems.rb
           sed -i 's|\["bundler/bin/#{binstub}", "spec/bin/#{binstub}"\]|["bin/#{binstub}", "spec/bin/#{binstub}"]|' tool/sync_default_gems.rb
           sed -i 's|\["bundler/lib/bundler.rb", "lib/bundler.rb"\]|["lib/bundler.rb", "lib/bundler.rb"]|' tool/sync_default_gems.rb
           sed -i 's|\["bundler/lib/bundler", "lib/bundler"\]|["lib/bundler", "lib/bundler"]|' tool/sync_default_gems.rb
@@ -83,11 +85,19 @@ jobs:
           sed -i 's|\["bundler/bundler.gemspec", "lib/bundler/bundler.gemspec"\]|["bundler.gemspec", "lib/bundler/bundler.gemspec"]|' tool/sync_default_gems.rb
         working-directory: ruby/ruby
         if: matrix.branch == 'ruby_4_0'
+      - name: Adjust sync tool for the RSpec binstubs (ruby_4_1)
+        run: sed -i 's|"parallel_rspec", "rspec"|"test-unit"|' tool/sync_default_gems.rb
+        working-directory: ruby/ruby
+        if: matrix.branch == 'ruby_4_1'
       - name: Sync tools
         run: |
           ruby tool/sync_default_gems.rb rubygems
           mv spec/bundler/support/bundle spec/bin/bundle 2>/dev/null || true
         working-directory: ruby/ruby
+      - name: Call bin/test-unit from the Makefile of the release branches
+        run: sed -i 's|spec/bin/parallel_rspec|spec/bin/test-unit|' common.mk
+        working-directory: ruby/ruby
+        if: matrix.branch != 'master'
       - name: List failed tests as annotations
         run: echo "::add-matcher::${RUBYGEMS_PATH}/.github/problem-matchers/tests.json"
         env:
@@ -99,7 +109,8 @@ jobs:
       - name: Test Bundler
         run: |
           git add .
-          make test-bundler-parallel
+          # The options that the release branches pass by default are for RSpec.
+          make test-bundler-parallel RSPECOPTS= PARALLELRSPECOPTS=
         working-directory: ruby/ruby
         if: steps.build.outcome == 'success' && matrix.target == 'Bundler'
 
@@ -120,7 +131,7 @@ jobs:
           path: ruby/ruby
           ref: master
           persist-credentials: false
-      - uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1.345.0
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           ruby-version: 3.4
           bundler: none

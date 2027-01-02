@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-RSpec.describe Bundler::Retry do
+Bundler::TestCase.describe Bundler::Retry do
   it "return successful result if no errors" do
     attempts = 0
     result = Bundler::Retry.new(nil, nil, 3).attempt do
@@ -52,29 +52,31 @@ RSpec.describe Bundler::Retry do
 
     context "with debugging on" do
       it "print error message with newline" do
-        allow(Bundler.ui).to receive(:debug?).and_return(true)
-        expect(Bundler.ui).to_not receive(:info)
-        expect(Bundler.ui).to receive(:warn).with(failure_message, true)
+        ui = record_ui(debug: true) do
+          expect do
+            Bundler::Retry.new("test", [], 1).attempt do
+              raise error
+            end
+          end.to raise_error(error)
+        end
 
-        expect do
-          Bundler::Retry.new("test", [], 1).attempt do
-            raise error
-          end
-        end.to raise_error(error)
+        expect(ui.calls(:info)).to be_empty
+        expect(ui.calls(:warn)).to eq([[failure_message, true]])
       end
     end
 
     context "with debugging off" do
       it "print error message with newlines" do
-        allow(Bundler.ui).to  receive(:debug?).and_return(false)
-        expect(Bundler.ui).to receive(:info).with("").twice
-        expect(Bundler.ui).to receive(:warn).with(failure_message, true)
+        ui = record_ui(debug: false) do
+          expect do
+            Bundler::Retry.new("test", [], 1).attempt do
+              raise error
+            end
+          end.to raise_error(error)
+        end
 
-        expect do
-          Bundler::Retry.new("test", [], 1).attempt do
-            raise error
-          end
-        end.to raise_error(error)
+        expect(ui.calls(:info)).to eq([[""], [""]])
+        expect(ui.calls(:warn)).to eq([[failure_message, true]])
       end
     end
   end
@@ -100,9 +102,7 @@ RSpec.describe Bundler::Retry do
       attempts = 0
       sleep_times = []
 
-      allow_any_instance_of(Bundler::Retry).to receive(:sleep) do |_instance, delay|
-        sleep_times << delay
-      end
+      stub!(Kernel, :sleep) {|delay| sleep_times << delay }
 
       expect do
         Bundler::Retry.new("test", [], 2, jitter: 0).attempt do
@@ -125,9 +125,7 @@ RSpec.describe Bundler::Retry do
       attempts = 0
       sleep_times = []
 
-      allow_any_instance_of(Bundler::Retry).to receive(:sleep) do |_instance, delay|
-        sleep_times << delay
-      end
+      stub!(Kernel, :sleep) {|delay| sleep_times << delay }
 
       expect do
         Bundler::Retry.new("test", [], 2, base_delay: 1.0, jitter: 0).attempt do
@@ -147,9 +145,7 @@ RSpec.describe Bundler::Retry do
     it "respects max_delay" do
       sleep_times = []
 
-      allow_any_instance_of(Bundler::Retry).to receive(:sleep) do |_instance, delay|
-        sleep_times << delay
-      end
+      stub!(Kernel, :sleep) {|delay| sleep_times << delay }
 
       expect do
         Bundler::Retry.new("test", [], 3, base_delay: 10.0, max_delay: 15.0, jitter: 0).attempt do
@@ -168,9 +164,7 @@ RSpec.describe Bundler::Retry do
     it "adds jitter to delay" do
       sleep_times = []
 
-      allow_any_instance_of(Bundler::Retry).to receive(:sleep) do |_instance, delay|
-        sleep_times << delay
-      end
+      stub!(Kernel, :sleep) {|delay| sleep_times << delay }
 
       expect do
         Bundler::Retry.new("test", [], 2, base_delay: 1.0, jitter: 0.5).attempt do

@@ -2,8 +2,19 @@
 
 require "bundler/mirror"
 
-RSpec.describe Bundler::Settings::Mirror do
+Bundler::TestCase.describe Bundler::Settings::Mirror do
   let(:mirror) { Bundler::Settings::Mirror.new }
+
+  # Stands in for Bundler::Settings::TCPSocketProbe, and keeps the mirrors that
+  # it was asked about.
+  let(:probe) do
+    Struct.new(:reply, :probed) do
+      def replies?(mirror)
+        probed << mirror
+        reply
+      end
+    end.new(reply, [])
+  end
 
   it "returns zero when fallback_timeout is not set" do
     expect(mirror.fallback_timeout).to eq(0)
@@ -60,13 +71,10 @@ RSpec.describe Bundler::Settings::Mirror do
       end
 
       context "when probed" do
-        let(:probe) { double }
-
         context "with a replying mirror" do
-          before do
-            allow(probe).to receive(:replies?).and_return(true)
-            mirror.validate!(probe)
-          end
+          let(:reply) { true }
+
+          before { mirror.validate!(probe) }
 
           it "is valid" do
             expect(mirror.valid?).to be_truthy
@@ -74,10 +82,9 @@ RSpec.describe Bundler::Settings::Mirror do
         end
 
         context "with a non replying mirror" do
-          before do
-            allow(probe).to receive(:replies?).and_return(false)
-            mirror.validate!(probe)
-          end
+          let(:reply) { false }
+
+          before { mirror.validate!(probe) }
 
           it "is still valid" do
             expect(mirror.valid?).to be_truthy
@@ -94,39 +101,35 @@ RSpec.describe Bundler::Settings::Mirror do
       end
 
       context "when probed" do
-        let(:probe) { double }
-
         context "with a replying mirror" do
-          before do
-            allow(probe).to receive(:replies?).and_return(true)
-            mirror.validate!(probe)
-          end
+          let(:reply) { true }
+
+          before { mirror.validate!(probe) }
 
           it "is valid" do
             expect(mirror.valid?).to be_truthy
           end
 
           it "is validated only once" do
-            allow(probe).to receive(:replies?).and_raise("Only once!")
             mirror.validate!(probe)
             expect(mirror.valid?).to be_truthy
+            expect(probe.probed).to eq([mirror])
           end
         end
 
         context "with a non replying mirror" do
-          before do
-            allow(probe).to receive(:replies?).and_return(false)
-            mirror.validate!(probe)
-          end
+          let(:reply) { false }
+
+          before { mirror.validate!(probe) }
 
           it "is not valid" do
             expect(mirror.valid?).to be_falsey
           end
 
           it "is validated only once" do
-            allow(probe).to receive(:replies?).and_raise("Only once!")
             mirror.validate!(probe)
             expect(mirror.valid?).to be_falsey
+            expect(probe.probed).to eq([mirror])
           end
         end
       end
@@ -144,15 +147,21 @@ RSpec.describe Bundler::Settings::Mirror do
   end
 end
 
-RSpec.describe Bundler::Settings::Mirrors do
+Bundler::TestCase.describe Bundler::Settings::Mirrors do
   let(:localhost_uri) { Gem::URI("http://localhost:9292") }
 
+  # Stands in for Bundler::Settings::TCPSocketProbe.
+  let(:probe) do
+    Struct.new(:reply) do
+      def replies?(_mirror)
+        reply
+      end
+    end.new(reply)
+  end
+  let(:mirrors) { Bundler::Settings::Mirrors.new(probe) }
+
   context "with a just created mirror" do
-    let(:mirrors) do
-      probe = double
-      allow(probe).to receive(:replies?).and_return(true)
-      Bundler::Settings::Mirrors.new(probe)
-    end
+    let(:reply) { true }
 
     it "returns a mirror that contains the source uri for an unknown uri" do
       mirror = mirrors.for("http://rubygems.org/")
@@ -241,11 +250,7 @@ RSpec.describe Bundler::Settings::Mirrors do
   end
 
   context "with a mirror prober that replies on time" do
-    let(:mirrors) do
-      probe = double
-      allow(probe).to receive(:replies?).and_return(true)
-      Bundler::Settings::Mirrors.new(probe)
-    end
+    let(:reply) { true }
 
     context "with a default fallback_timeout for rubygems.org" do
       before do
@@ -287,11 +292,7 @@ RSpec.describe Bundler::Settings::Mirrors do
   end
 
   context "with a mirror prober that does not reply on time" do
-    let(:mirrors) do
-      probe = double
-      allow(probe).to receive(:replies?).and_return(false)
-      Bundler::Settings::Mirrors.new(probe)
-    end
+    let(:reply) { false }
 
     context "with a localhost mirror for all" do
       before { mirrors.parse("mirror.all", localhost_uri) }
@@ -344,7 +345,7 @@ RSpec.describe Bundler::Settings::Mirrors do
   end
 end
 
-RSpec.describe Bundler::Settings::TCPSocketProbe do
+Bundler::TestCase.describe Bundler::Settings::TCPSocketProbe do
   let(:probe) { Bundler::Settings::TCPSocketProbe.new }
 
   context "with a listening TCP Server" do
@@ -382,7 +383,9 @@ RSpec.describe Bundler::Settings::TCPSocketProbe do
     let(:mirror) { Bundler::Settings::Mirror.new("http://127.0.0.1:9292", 1) }
 
     it "probes falsey instead of raising" do
-      allow_any_instance_of(Socket).to receive(:connect_nonblock).and_raise(Errno::EHOSTUNREACH)
+      socket = Socket.new(:INET, :STREAM)
+      stub!(socket, :connect_nonblock) { raise Errno::EHOSTUNREACH }
+      stub!(Socket, :new, socket)
       expect(probe.replies?(mirror)).to be_falsey
     end
   end
@@ -391,13 +394,13 @@ RSpec.describe Bundler::Settings::TCPSocketProbe do
     let(:mirror) { Bundler::Settings::Mirror.new("http://mirror.example:9292", 1) }
 
     it "probes falsey instead of raising" do
-      allow(Socket).to receive(:getaddrinfo).and_raise(SocketError, "getaddrinfo: nodename nor servname provided, or not known")
+      stub!(Socket, :getaddrinfo) { raise SocketError, "getaddrinfo: nodename nor servname provided, or not known" }
       expect(probe.replies?(mirror)).to be_falsey
     end
   end
 end
 
-RSpec.describe Bundler::MirrorSockets do
+Bundler::TestCase.describe Bundler::MirrorSockets do
   def probed_addresses(uri)
     addresses = []
     Bundler::MirrorSockets.new(Bundler::Settings::Mirror.new(uri, 1)).any? do |_socket, address, _timeout|

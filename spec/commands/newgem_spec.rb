@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-RSpec.describe "bundle gem" do
+Bundler::TestCase.describe "bundle gem" do
   def gem_skeleton_assertions
     expect(bundled_app("#{gem_name}/#{gem_name}.gemspec")).to exist
     expect(bundled_app("#{gem_name}/README.md")).to exist
@@ -478,7 +478,6 @@ RSpec.describe "bundle gem" do
     end
 
     it "depends on a non-specific version of rspec in generated Gemfile" do
-      allow(Bundler::SharedHelpers).to receive(:find_gemfile).and_return(bundled_app_gemfile)
       builder = Bundler::Dsl.new
       builder.eval_gemfile(bundled_app("#{gem_name}/Gemfile"))
       builder.dependencies
@@ -564,7 +563,6 @@ RSpec.describe "bundle gem" do
     end
 
     it "depends on a non-specific version of minitest" do
-      allow(Bundler::SharedHelpers).to receive(:find_gemfile).and_return(bundled_app_gemfile)
       builder = Bundler::Dsl.new
       builder.eval_gemfile(bundled_app("#{gem_name}/Gemfile"))
       builder.dependencies
@@ -626,7 +624,6 @@ RSpec.describe "bundle gem" do
     end
 
     it "depends on a non-specific version of test-unit" do
-      allow(Bundler::SharedHelpers).to receive(:find_gemfile).and_return(bundled_app_gemfile)
       builder = Bundler::Dsl.new
       builder.eval_gemfile(bundled_app("#{gem_name}/Gemfile"))
       builder.dependencies

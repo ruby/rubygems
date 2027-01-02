@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-RSpec.describe "bundler plugin uninstall" do
+Bundler::TestCase.describe "bundler plugin uninstall" do
   before do
     build_repo2 do
       build_plugin "foo"
@@ -36,8 +36,6 @@ RSpec.describe "bundler plugin uninstall" do
     end
     path = lib_path("path_plugin-1.0")
     expect(path).to be_a_directory
-
-    allow(Bundler::SharedHelpers).to receive(:find_gemfile).and_return(bundled_app_gemfile)
 
     install_gemfile <<-G
       source 'https://gem.repo2'

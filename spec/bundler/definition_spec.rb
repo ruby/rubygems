@@ -2,10 +2,10 @@
 
 require "bundler/definition"
 
-RSpec.describe Bundler::Definition do
+Bundler::TestCase.describe Bundler::Definition do
   describe "#overrides" do
     before do
-      allow(Bundler::SharedHelpers).to receive(:find_gemfile) { bundled_app_gemfile }
+      ENV["BUNDLE_GEMFILE"] = bundled_app_gemfile.to_s
     end
 
     subject { Bundler::Definition.new(bundled_app_lock, [], Bundler::SourceList.new, {}) }
@@ -23,8 +23,8 @@ RSpec.describe Bundler::Definition do
 
   describe "#preload_git_sources" do
     before do
-      allow(Bundler::SharedHelpers).to receive(:find_gemfile) { bundled_app_gemfile }
-      allow(Bundler.settings).to receive(:installation_parallelization).and_return(4)
+      ENV["BUNDLE_GEMFILE"] = bundled_app_gemfile.to_s
+      Bundler.settings.temporary(jobs: 4)
     end
 
     subject { Bundler::Definition.new(bundled_app_lock, [], Bundler::SourceList.new, {}) }
@@ -37,24 +37,30 @@ RSpec.describe Bundler::Definition do
       max_running = Hash.new(0)
       max_total = 0
 
+      runs = []
+
+      source_class = Struct.new(:cache_path, :loader) do
+        def specs
+          loader.call(self)
+        end
+      end
       sources = %w[monorepo monorepo monorepo other].map do |repo|
-        source = double("git source #{repo}", cache_path: Pathname.new("/cache/git/#{repo}"))
-        allow(source).to receive(:specs) do
+        source_class.new(Pathname.new("/cache/git/#{repo}"), lambda do |source|
           lock.synchronize do
+            runs << source
             running[repo] += 1
             max_running[repo] = [max_running[repo], running[repo]].max
             max_total = [max_total, running.values.sum].max
           end
           sleep 0.1
           lock.synchronize { running[repo] -= 1 }
-        end
-        source
+        end)
       end
-      allow(subject).to receive(:needed_git_sources).and_return(sources)
+      stub!(subject, :needed_git_sources, sources)
 
       subject.send(:preload_git_sources)
 
-      sources.each {|source| expect(source).to have_received(:specs).once }
+      sources.each {|source| expect(runs.count {|run| run.equal?(source) }).to eq(1) }
       expect(max_running["monorepo"]).to eq(1)
       expect(max_total).to eq(2)
     end
@@ -62,26 +68,28 @@ RSpec.describe Bundler::Definition do
 
   describe "#lock" do
     before do
-      allow(Bundler::SharedHelpers).to receive(:find_gemfile) { bundled_app_gemfile }
-      allow(Bundler).to receive(:ui) { double("UI", info: "", debug: "") }
+      ENV["BUNDLE_GEMFILE"] = bundled_app_gemfile.to_s
     end
 
     subject { Bundler::Definition.new(bundled_app_lock, [], Bundler::SourceList.new, {}) }
 
     context "when it's not possible to write to the file" do
       it "raises an PermissionError with explanation" do
-        allow(File).to receive(:open).and_call_original
-        expect(File).to receive(:open).with(bundled_app_lock, "wb").
-          and_raise(Errno::EACCES.new(bundled_app_lock.to_s))
+        skip_if_root
+
+        lockfile ""
+        bundled_app_lock.chmod(0o444)
         expect { subject.lock }.
           to raise_error(Bundler::PermissionError, /Gemfile\.lock/)
       end
     end
     context "when a temporary resource access issue occurs" do
       it "raises a TemporaryResourceError with explanation" do
-        allow(File).to receive(:open).and_call_original
-        expect(File).to receive(:open).with(bundled_app_lock, "wb").
-          and_raise(Errno::EAGAIN)
+        open = File.method(:open)
+        stub!(File, :open) do |*args, **options, &block|
+          raise Errno::EAGAIN if args == [bundled_app_lock, "wb"]
+          open.call(*args, **options, &block)
+        end
         expect { subject.lock }.
           to raise_error(Bundler::TemporaryResourceError, /temporarily unavailable/)
       end
@@ -310,7 +318,7 @@ RSpec.describe Bundler::Definition do
                1.13.0
           L
 
-          allow(Bundler::SharedHelpers).to receive(:find_gemfile).and_return(bundled_app_gemfile)
+          ENV["BUNDLE_GEMFILE"] = bundled_app_gemfile.to_s
         end
 
         it "should not eagerly unlock shared dependency with bundle install conservative updating behavior" do
@@ -348,51 +356,47 @@ RSpec.describe Bundler::Definition do
 
   describe "#precompute_source_requirements_for_indirect_dependencies?" do
     before do
-      allow(Bundler::SharedHelpers).to receive(:find_gemfile) { Pathname.new("Gemfile") }
+      ENV["BUNDLE_GEMFILE"] = bundled_app_gemfile.to_s
+
+      # Only a and b have the compact index
+      versions = "created_at: 2026-01-01T00:00:00Z\n---\nfoo 1.0 #{Digest::MD5.hexdigest("---\n1.0 |\n")}\n"
+      fake_server("/a/versions" => versions, "/b/versions" => versions)
     end
 
     let(:sources) { Bundler::SourceList.new }
     subject { Bundler::Definition.new(nil, [], sources, []) }
 
-    before do
-      allow(sources).to receive(:non_global_rubygems_sources).and_return(non_global_rubygems_sources)
+    def add_scoped_sources(*names)
+      names.each {|name| sources.add_rubygems_source("remotes" => ["https://example.org/#{name}/"]) }
+      sources.remote!
     end
 
     context "when all the scoped sources implement a dependency API" do
-      let(:non_global_rubygems_sources) do
-        [
-          double("non-global-source-0", "dependency_api_available?":true, to_s:"a"),
-          double("non-global-source-1", "dependency_api_available?":true, to_s:"b"),
-        ]
-      end
+      before { add_scoped_sources("a", "b") }
 
       it "returns true without warning" do
-        expect(subject).not_to receive(:non_dependency_api_warning)
-
-        expect(subject.send(:precompute_source_requirements_for_indirect_dependencies?)).to be_truthy
+        ui = record_ui do
+          expect(subject.send(:precompute_source_requirements_for_indirect_dependencies?)).to be_truthy
+        end
+        expect(ui.calls(:warn)).to be_empty
       end
     end
 
     context "when some scoped sources do not implement a dependency API" do
-      let(:non_global_rubygems_sources) do
-        [
-          double("non-global-source-0", "dependency_api_available?":true, to_s:"a"),
-          double("non-global-source-1", "dependency_api_available?":false, to_s:"b"),
-          double("non-global-source-2", "dependency_api_available?":false, to_s:"c"),
-        ]
-      end
+      before { add_scoped_sources("a", "c", "d") }
 
       it "returns false and warns about the non-API sources" do
-        expect(Bundler.ui).to receive(:warn).with(<<-W.strip)
+        ui = record_ui do
+          expect(subject.send(:precompute_source_requirements_for_indirect_dependencies?)).to be_falsy
+        end
+        expect(ui.calls(:warn)).to eq([[<<-W.strip]])
 Your Gemfile contains scoped sources that don't implement a dependency API, namely:
 
-  * b
-  * c
+  * rubygems repository https://example.org/d/
+  * rubygems repository https://example.org/c/
 
 Using the above gem servers may result in installing unexpected gems. To resolve this warning, make sure you use gem servers that implement dependency APIs, such as gemstash or geminabox gem servers.
         W
-
-        expect(subject.send(:precompute_source_requirements_for_indirect_dependencies?)).to be_falsy
       end
     end
   end
@@ -416,7 +420,7 @@ Using the above gem servers may result in installing unexpected gems. To resolve
   describe "#ruby_abis", rubygems: ">= 4.1.0.a" do
     before do
       skip_unless_content_addressing_available!
-      allow(Bundler::SharedHelpers).to receive(:find_gemfile) { bundled_app_gemfile }
+      ENV["BUNDLE_GEMFILE"] = bundled_app_gemfile.to_s
       lockfile_with_content_addresses({ "0a1b2c3d" => "3.3", "1b2c3d4e" => "3.4", "2c3d4e5f" => "4.0" }, ruby_abis: ["4.0", "3.3", "3.4"])
     end
 

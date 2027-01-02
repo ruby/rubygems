@@ -2,7 +2,7 @@
 
 require "bundler/cli"
 
-RSpec.describe "bundle executable" do
+Bundler::TestCase.describe "bundle executable" do
   it "returns non-zero exit status when passed unrecognized options" do
     bundle "--invalid_argument", raise_on_error: false
     expect(exitstatus).to_not be_zero
@@ -13,7 +13,7 @@ RSpec.describe "bundle executable" do
     expect(exitstatus).to_not be_zero
   end
 
-  it "looks for a binary and executes it if it's named bundler-<task>" do
+  it "looks for a binary and executes it if it's named bundler-<task>", :subprocess do
     skip "Could not find command testtasks, probably because not a windows friendly executable" if Gem.win_platform?
 
     File.open(tmp("bundler-testtasks"), "w", 0o755) do |f|
@@ -94,11 +94,11 @@ RSpec.describe "bundle executable" do
       expect(err).to include("Could not locate Gemfile")
       expect(out).to include("In a future version of Bundler")
 
-      expect(out).to include("Bundler version #{Bundler::VERSION}").
-        and include("\n\nBundler commands:\n\n").
-        and include("\n\n  Primary commands:\n").
-        and include("\n\n  Utilities:\n").
-        and include("\n\nOptions:\n")
+      expect(out).to include("Bundler version #{Bundler::VERSION}")
+      expect(out).to include("\n\nBundler commands:\n\n")
+      expect(out).to include("\n\n  Primary commands:\n")
+      expect(out).to include("\n\n  Utilities:\n")
+      expect(out).to include("\n\nOptions:\n")
     end
 
     it "runs bundle install when default_cli_command set to install" do
@@ -130,16 +130,16 @@ RSpec.describe "bundle executable" do
 
     it "prints the running command" do
       bundle "info bundler", verbose: true
-      expect(out).to start_with("Running `bundle info bundler --verbose` with bundler #{Bundler::VERSION}")
+      expect(out.start_with?("Running `bundle info bundler --verbose` with bundler #{Bundler::VERSION}")).to be(true)
 
       bundle "install", verbose: true
-      expect(out).to start_with("Running `bundle install --verbose` with bundler #{Bundler::VERSION}")
+      expect(out.start_with?("Running `bundle install --verbose` with bundler #{Bundler::VERSION}")).to be(true)
     end
 
     it "prints the simulated version too when setting is enabled" do
       bundle "config set simulate_version 4", verbose: true
       bundle "info bundler", verbose: true
-      expect(out).to start_with("Running `bundle info bundler --verbose` with bundler #{Bundler::VERSION} (simulating Bundler 4)")
+      expect(out.start_with?("Running `bundle info bundler --verbose` with bundler #{Bundler::VERSION} (simulating Bundler 4)")).to be(true)
     end
   end
 
@@ -151,7 +151,7 @@ RSpec.describe "bundle executable" do
     it "prints the running command" do
       gemfile "source 'https://gem.repo1'"
       bundle "info bundler"
-      expect(out).to start_with("Running `bundle info bundler` with bundler #{Bundler::VERSION}")
+      expect(out.start_with?("Running `bundle info bundler` with bundler #{Bundler::VERSION}")).to be(true)
     end
   end
 
@@ -241,7 +241,7 @@ RSpec.describe "bundle executable" do
       it "prints the version warning" do
         skip "temp dir is on a different drive than the source tree" if tmp_and_source_on_different_drives?
         bundle "fail", env: { "BUNDLER_VERSION" => bundler_version }, raise_on_error: false
-        expect(err).to start_with(<<-EOS.strip)
+        expect(err.start_with?(<<-EOS.strip)).to be(true)
 The latest bundler is #{latest_version}, but you are currently running #{bundler_version}.
 To update to the most recent version, run `bundle update --bundler`
         EOS
@@ -269,7 +269,7 @@ To update to the most recent version, run `bundle update --bundler`
         it "prints the version warning" do
           skip "temp dir is on a different drive than the source tree" if tmp_and_source_on_different_drives?
           bundle "fail", env: { "BUNDLER_VERSION" => bundler_version }, raise_on_error: false
-          expect(err).to start_with(<<-EOS.strip)
+          expect(err.start_with?(<<-EOS.strip)).to be(true)
 The latest bundler is #{latest_version}, but you are currently running #{bundler_version}.
 To update to the most recent version, run `bundle update --bundler`
           EOS
@@ -279,7 +279,7 @@ To update to the most recent version, run `bundle update --bundler`
   end
 end
 
-RSpec.describe "bundler executable" do
+Bundler::TestCase.describe "bundler executable" do
   it "shows the bundler version just as the `bundle` executable does" do
     bundler "--version"
     expect(out).to eq(Bundler::VERSION.to_s)
@@ -293,10 +293,10 @@ RSpec.describe "bundler executable" do
     bundler "install", raise_on_error: false
     expect(err).to include("Could not locate Gemfile")
 
-    expect(out).to include("Bundler version #{Bundler::VERSION}").
-      and include("\n\nBundler commands:\n\n").
-      and include("\n\n  Primary commands:\n").
-      and include("\n\n  Utilities:\n").
-      and include("\n\nOptions:\n")
+    expect(out).to include("Bundler version #{Bundler::VERSION}")
+    expect(out).to include("\n\nBundler commands:\n\n")
+    expect(out).to include("\n\n  Primary commands:\n")
+    expect(out).to include("\n\n  Utilities:\n")
+    expect(out).to include("\n\nOptions:\n")
   end
 end

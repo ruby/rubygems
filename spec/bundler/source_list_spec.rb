@@ -1,13 +1,14 @@
 # frozen_string_literal: true
 
-RSpec.describe Bundler::SourceList do
+Bundler::TestCase.describe Bundler::SourceList do
   before do
-    allow(Bundler).to receive(:root) { Pathname.new "./tmp/bundled_app" }
+    ENV["BUNDLE_GEMFILE"] = bundled_app_gemfile.to_s
 
-    stub_const "ASourcePlugin", Class.new(Bundler::Plugin::API)
-    ASourcePlugin.source "new_source"
-    allow(Bundler::Plugin).to receive(:source_plugin).with("new_source").and_return("new_source")
+    source_plugin.source "new_source"
+    Bundler::Plugin.index.register_plugin("new-plugin", lib_path("new-plugin").to_s, [], [], ["new_source"], [])
   end
+
+  let(:source_plugin) { Class.new(Bundler::Plugin::API) }
 
   subject(:source_list) { Bundler::SourceList.new }
 
@@ -41,7 +42,7 @@ RSpec.describe Bundler::SourceList do
       end
 
       it "removes existing duplicates" do
-        expect(source_list.path_sources).not_to include equal(@duplicate)
+        expect(source_list.path_sources.none? {|s| s.equal?(@duplicate) }).to be(true)
       end
     end
 
@@ -68,7 +69,7 @@ RSpec.describe Bundler::SourceList do
       it "removes existing duplicates" do
         @duplicate = source_list.add_git_source("uri" => "git://host/path.git")
         @new_source = source_list.add_git_source("uri" => "git://host/path.git")
-        expect(source_list.git_sources).not_to include equal(@duplicate)
+        expect(source_list.git_sources.none? {|s| s.equal?(@duplicate) }).to be(true)
       end
 
       context "with the git: protocol" do
@@ -80,14 +81,14 @@ RSpec.describe Bundler::SourceList do
         end
 
         it "warns about git protocols" do
-          expect(Bundler.ui).to receive(:warn).with(msg)
-          source_list.add_git_source("uri" => "git://existing-git.org/path.git")
+          ui = record_ui { source_list.add_git_source("uri" => "git://existing-git.org/path.git") }
+          expect(ui.calls(:warn)).to eq([[msg]])
         end
 
         it "ignores git protocols on request" do
           Bundler.settings.temporary("git.allow_insecure": true)
-          expect(Bundler.ui).to_not receive(:warn).with(msg)
-          source_list.add_git_source("uri" => "git://existing-git.org/path.git")
+          ui = record_ui { source_list.add_git_source("uri" => "git://existing-git.org/path.git") }
+          expect(ui.calls(:warn)).not_to include([msg])
         end
       end
     end
@@ -111,7 +112,7 @@ RSpec.describe Bundler::SourceList do
       end
 
       it "removes duplicates" do
-        expect(source_list.rubygems_sources).not_to include equal(@duplicate)
+        expect(source_list.rubygems_sources.none? {|s| s.equal?(@duplicate) }).to be(true)
       end
     end
 
@@ -156,7 +157,7 @@ RSpec.describe Bundler::SourceList do
       end
 
       it "removes existing duplicates" do
-        expect(source_list.plugin_sources).not_to include equal(@duplicate)
+        expect(source_list.plugin_sources.none? {|s| s.equal?(@duplicate) }).to be(true)
       end
     end
   end
@@ -164,50 +165,55 @@ RSpec.describe Bundler::SourceList do
   describe "cooldown conflicts between duplicate source declarations" do
     it "warns when a block source duplicates the global source with a different cooldown" do
       source_list.add_global_rubygems_remote("https://rubygems.org", cooldown: 7)
-      expect(Bundler.ui).to receive(:warn).with(/declared more than once with different cooldown values \(`cooldown: 0` here, `cooldown: 7` previously\)/)
-      source_list.add_rubygems_source("remotes" => ["https://rubygems.org"], "cooldown" => 0)
+      ui = record_ui { source_list.add_rubygems_source("remotes" => ["https://rubygems.org"], "cooldown" => 0) }
+      expect(ui.calls(:warn).map(&:size)).to eq([1])
+      expect(ui.calls(:warn)[0][0]).to match(/declared more than once with different cooldown values \(`cooldown: 0` here, `cooldown: 7` previously\)/)
     end
 
     it "warns when a global source duplicates a block source with a different cooldown" do
       source_list.add_rubygems_source("remotes" => ["https://rubygems.org"], "cooldown" => 0)
-      expect(Bundler.ui).to receive(:warn).with(/declared more than once with different cooldown values \(`cooldown: 7` here, `cooldown: 0` previously\)/)
-      source_list.add_global_rubygems_remote("https://rubygems.org", cooldown: 7)
+      ui = record_ui { source_list.add_global_rubygems_remote("https://rubygems.org", cooldown: 7) }
+      expect(ui.calls(:warn).map(&:size)).to eq([1])
+      expect(ui.calls(:warn)[0][0]).to match(/declared more than once with different cooldown values \(`cooldown: 7` here, `cooldown: 0` previously\)/)
     end
 
     it "warns when a block source duplicates another block source with a different cooldown" do
       source_list.add_rubygems_source("remotes" => ["https://rubygems.org"], "cooldown" => 7)
-      expect(Bundler.ui).to receive(:warn).with(/declared more than once with different cooldown values/)
-      source_list.add_rubygems_source("remotes" => ["https://rubygems.org"], "cooldown" => 0)
+      ui = record_ui { source_list.add_rubygems_source("remotes" => ["https://rubygems.org"], "cooldown" => 0) }
+      expect(ui.calls(:warn).map(&:size)).to eq([1])
+      expect(ui.calls(:warn)[0][0]).to match(/declared more than once with different cooldown values/)
     end
 
     it "warns when a global remote is declared again with a different cooldown" do
       source_list.add_global_rubygems_remote("https://rubygems.org", cooldown: 7)
-      expect(Bundler.ui).to receive(:warn).with(/declared more than once with different cooldown values/)
-      source_list.add_global_rubygems_remote("https://rubygems.org", cooldown: 0)
+      ui = record_ui { source_list.add_global_rubygems_remote("https://rubygems.org", cooldown: 0) }
+      expect(ui.calls(:warn).map(&:size)).to eq([1])
+      expect(ui.calls(:warn)[0][0]).to match(/declared more than once with different cooldown values/)
     end
 
     it "warns when a duplicate declaration adds a cooldown to a source declared without one" do
       source_list.add_global_rubygems_remote("https://rubygems.org")
-      expect(Bundler.ui).to receive(:warn).with(/declared more than once with different cooldown values \(`cooldown: 7` here, no cooldown previously\)/)
-      source_list.add_rubygems_source("remotes" => ["https://rubygems.org"], "cooldown" => 7)
+      ui = record_ui { source_list.add_rubygems_source("remotes" => ["https://rubygems.org"], "cooldown" => 7) }
+      expect(ui.calls(:warn).map(&:size)).to eq([1])
+      expect(ui.calls(:warn)[0][0]).to match(/declared more than once with different cooldown values \(`cooldown: 7` here, no cooldown previously\)/)
     end
 
     it "does not warn when the duplicate declaration uses the same cooldown" do
       source_list.add_global_rubygems_remote("https://rubygems.org", cooldown: 7)
-      expect(Bundler.ui).not_to receive(:warn)
-      source_list.add_rubygems_source("remotes" => ["https://rubygems.org"], "cooldown" => 7)
+      ui = record_ui { source_list.add_rubygems_source("remotes" => ["https://rubygems.org"], "cooldown" => 7) }
+      expect(ui.calls(:warn)).to be_empty
     end
 
     it "does not warn when the duplicate declaration has no cooldown" do
       source_list.add_global_rubygems_remote("https://rubygems.org", cooldown: 7)
-      expect(Bundler.ui).not_to receive(:warn)
-      source_list.add_rubygems_source("remotes" => ["https://rubygems.org"])
+      ui = record_ui { source_list.add_rubygems_source("remotes" => ["https://rubygems.org"]) }
+      expect(ui.calls(:warn)).to be_empty
     end
 
     it "does not warn when different sources declare different cooldowns" do
       source_list.add_global_rubygems_remote("https://rubygems.org", cooldown: 7)
-      expect(Bundler.ui).not_to receive(:warn)
-      source_list.add_rubygems_source("remotes" => ["https://other-rubygems.org"], "cooldown" => 0)
+      ui = record_ui { source_list.add_rubygems_source("remotes" => ["https://other-rubygems.org"], "cooldown" => 0) }
+      expect(ui.calls(:warn)).to be_empty
     end
   end
 
@@ -252,9 +258,9 @@ RSpec.describe Bundler::SourceList do
         Bundler::Source::Git.new("uri" => "git://first-git.org/path.git"),
         Bundler::Source::Git.new("uri" => "git://second-git.org/path.git"),
         Bundler::Source::Git.new("uri" => "git://third-git.org/path.git"),
-        ASourcePlugin.new("uri" => "https://some.url/c"),
-        ASourcePlugin.new("uri" => "https://some.o.url/"),
-        ASourcePlugin.new("uri" => "https://some.url/b"),
+        source_plugin.new("uri" => "https://some.url/c"),
+        source_plugin.new("uri" => "https://some.o.url/"),
+        source_plugin.new("uri" => "https://some.url/b"),
         Bundler::Source::Rubygems.new("remotes" => ["https://first-rubygems.org"]),
         Bundler::Source::Rubygems.new("remotes" => ["https://second-rubygems.org"]),
         Bundler::Source::Rubygems.new("remotes" => ["https://third-rubygems.org"]),
@@ -345,9 +351,9 @@ RSpec.describe Bundler::SourceList do
       source_list.add_plugin_source("new_source", "uri" => "git://first-git.org/path.git")
 
       expect(source_list.plugin_sources).to eq [
-        ASourcePlugin.new("uri" => "git://first-git.org/path.git"),
-        ASourcePlugin.new("uri" => "git://second-git.org/path.git"),
-        ASourcePlugin.new("uri" => "https://third-git.org/path.git"),
+        source_plugin.new("uri" => "git://first-git.org/path.git"),
+        source_plugin.new("uri" => "git://second-git.org/path.git"),
+        source_plugin.new("uri" => "https://third-git.org/path.git"),
       ]
     end
   end
@@ -433,8 +439,8 @@ RSpec.describe Bundler::SourceList do
         Bundler::Source::Git.new("uri" => "git://first-git.org/path.git"),
         Bundler::Source::Git.new("uri" => "git://second-git.org/path.git"),
         Bundler::Source::Git.new("uri" => "git://third-git.org/path.git"),
-        ASourcePlugin.new("uri" => "https://second-plugin.org/random"),
-        ASourcePlugin.new("uri" => "https://third-bar.org/foo"),
+        source_plugin.new("uri" => "https://second-plugin.org/random"),
+        source_plugin.new("uri" => "https://third-bar.org/foo"),
         Bundler::Source::Path.new("path" => "/first/path/to/gem"),
         Bundler::Source::Path.new("path" => "/second/path/to/gem"),
         Bundler::Source::Path.new("path" => "/third/path/to/gem"),
@@ -472,39 +478,56 @@ RSpec.describe Bundler::SourceList do
     end
   end
 
-  describe "#cached!" do
-    let(:rubygems_source) { source_list.add_rubygems_source("remotes" => ["https://rubygems.org"]) }
-    let(:git_source)      { source_list.add_git_source("uri" => "git://host/path.git") }
-    let(:path_source)     { source_list.add_path_source("path" => "/path/to/gem") }
+  describe "switching all the sources" do
+    let(:source_class) do
+      Class.new(Bundler::Source) do
+        def calls
+          @calls ||= []
+        end
+
+        def cached!
+          calls << :cached!
+        end
+
+        def remote!
+          calls << :remote!
+        end
+      end
+    end
+
+    # A source of every kind that can be added to the list.
+    let!(:sources) do
+      [source_list.path_sources, source_list.git_sources, source_list.plugin_sources, source_list.non_global_rubygems_sources].map do |list|
+        source_class.new.tap {|source| list << source }
+      end
+    end
 
     it "calls #cached! on all the sources" do
-      expect(rubygems_source).to receive(:cached!)
-      expect(git_source).to receive(:cached!)
-      expect(path_source).to receive(:cached!)
       source_list.cached!
+      expect(sources.map(&:calls)).to eq([[:cached!]] * 4)
     end
-  end
-
-  describe "#remote!" do
-    let(:rubygems_source) { source_list.add_rubygems_source("remotes" => ["https://rubygems.org"]) }
-    let(:git_source)      { source_list.add_git_source("uri" => "git://host/path.git") }
-    let(:path_source)     { source_list.add_path_source("path" => "/path/to/gem") }
 
     it "calls #remote! on all the sources" do
-      expect(rubygems_source).to receive(:remote!)
-      expect(git_source).to receive(:remote!)
-      expect(path_source).to receive(:remote!)
       source_list.remote!
+      expect(sources.map(&:calls)).to eq([[:remote!]] * 4)
     end
   end
 
   describe "#clear_cache" do
     let(:rubygems_source) { source_list.add_rubygems_source("remotes" => ["https://rubygems.org"]) }
 
-    it "calls #clear_cache on all rubygems sources" do
-      expect(rubygems_source).to receive(:clear_cache)
-      expect(source_list.global_rubygems_source).to receive(:clear_cache)
+    it "makes all rubygems sources look for the installed gems again" do
+      sources = [rubygems_source, source_list.global_rubygems_source]
+      installed = -> { sources.map {|source| source.specs.search("myrack").map(&:full_name) } }
+      source_list.local!
+      expect(installed.call).to eq([[], []])
+
+      system_gems "myrack-1.0.0"
+      Gem::Specification.reset
+      expect(installed.call).to eq([[], []])
+
       source_list.clear_cache
+      expect(installed.call).to eq([["myrack-1.0.0"], ["myrack-1.0.0"]])
     end
   end
 

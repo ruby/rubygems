@@ -1,11 +1,7 @@
 # frozen_string_literal: true
 
-RSpec.describe Bundler::Plugin::SourceList do
+Bundler::TestCase.describe Bundler::Plugin::SourceList do
   SourceList = Bundler::Plugin::SourceList
-
-  before do
-    allow(Bundler).to receive(:root) { Pathname.new "/" }
-  end
 
   subject(:source_list) { SourceList.new }
 

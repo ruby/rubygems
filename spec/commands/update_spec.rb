@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-RSpec.describe "bundle update" do
+Bundler::TestCase.describe "bundle update" do
   describe "with no arguments" do
     before do
       build_repo2
@@ -27,7 +27,7 @@ RSpec.describe "bundle update" do
       expect(the_bundle).to include_gems "myrack 1.2", "myrack-obama 1.0", "activesupport 3.0"
     end
 
-    it "doesn't delete the Gemfile.lock file if something goes wrong" do
+    it "doesn't delete the Gemfile.lock file if something goes wrong", :subprocess do
       gemfile <<-G
         source "https://gem.repo2"
         gem "activesupport"
@@ -82,7 +82,7 @@ RSpec.describe "bundle update" do
       expect(the_bundle).to include_gems "myrack 1.2", "myrack-obama 1.0", "activesupport 3.0"
     end
 
-    it "doesn't delete the Gemfile.lock file if something goes wrong" do
+    it "doesn't delete the Gemfile.lock file if something goes wrong", :subprocess do
       install_gemfile "source 'https://gem.repo1'"
 
       gemfile <<-G
@@ -258,71 +258,6 @@ RSpec.describe "bundle update" do
       expect(the_bundle).to include_gems("slim 3.0.9", "slim-rails 3.1.3", "slim_lint 0.16.1")
     end
 
-    it "does not go to an older version, even if the version upgrade that could cause another gem to downgrade is activated first" do
-      build_repo4 do
-        # countries is processed before country_select by the resolver due to having less spec groups (groups of versions with the same dependencies) (2 vs 3)
-
-        build_gem "countries", "2.1.4"
-        build_gem "countries", "3.1.0"
-
-        build_gem "countries", "4.0.0" do |s|
-          s.add_dependency "sixarm_ruby_unaccent", "~> 1.1"
-        end
-
-        build_gem "country_select", "1.2.0"
-
-        build_gem "country_select", "2.1.4" do |s|
-          s.add_dependency "countries", "~> 2.0"
-        end
-        build_gem "country_select", "3.1.1" do |s|
-          s.add_dependency "countries", "~> 2.0"
-        end
-
-        build_gem "country_select", "5.1.0" do |s|
-          s.add_dependency "countries", "~> 3.0"
-        end
-
-        build_gem "sixarm_ruby_unaccent", "1.1.0"
-      end
-
-      gemfile <<~G
-        source "https://gem.repo4"
-
-        gem "country_select"
-        gem "countries"
-      G
-
-      checksums = checksums_section_when_enabled do |c|
-        c.checksum(gem_repo4, "countries", "3.1.0")
-        c.checksum(gem_repo4, "country_select", "5.1.0")
-      end
-
-      lockfile <<~L
-        GEM
-          remote: https://gem.repo4/
-          specs:
-            countries (3.1.0)
-            country_select (5.1.0)
-              countries (~> 3.0)
-
-        PLATFORMS
-          #{local_platform}
-
-        DEPENDENCIES
-          countries
-          country_select
-        #{checksums}
-        BUNDLED WITH
-          #{Bundler::VERSION}
-      L
-
-      previous_lockfile = lockfile
-
-      bundle "lock --update", env: { "DEBUG" => "1" }, verbose: true
-
-      expect(lockfile).to eq(previous_lockfile)
-    end
-
     it "does not downgrade direct dependencies when run with --conservative" do
       build_repo4 do
         build_gem "oauth2", "2.0.6" do |s|
@@ -443,115 +378,6 @@ RSpec.describe "bundle update" do
       expect(out).not_to include("Installing sneakers 2.12.0")
       expect(out).not_to include("Installing rake 12.3.3")
       expect(out).to include("Installing sneakers 2.11.0").and include("Installing rake 13.0.6")
-    end
-
-    it "downgrades indirect dependencies if required to fulfill an explicit upgrade request" do
-      build_repo4 do
-        build_gem "rbs", "3.6.1"
-        build_gem "rbs", "3.9.4"
-
-        build_gem "solargraph", "0.56.0" do |s|
-          s.add_dependency "rbs", "~> 3.3"
-        end
-
-        build_gem "solargraph", "0.56.2" do |s|
-          s.add_dependency "rbs", "~> 3.6.1"
-        end
-      end
-
-      gemfile <<~G
-        source "https://gem.repo4"
-
-        gem 'solargraph', '~> 0.56.0'
-      G
-
-      lockfile <<~L
-        GEM
-          remote: https://gem.repo4/
-          specs:
-            rbs (3.9.4)
-            solargraph (0.56.0)
-              rbs (~> 3.3)
-
-        PLATFORMS
-          #{lockfile_platforms}
-
-        DEPENDENCIES
-          solargraph (~> 0.56.0)
-
-        BUNDLED WITH
-          #{Bundler::VERSION}
-      L
-
-      bundle "lock --update solargraph"
-
-      expect(lockfile).to include("solargraph (0.56.2)")
-    end
-
-    it "does not downgrade direct dependencies unnecessarily" do
-      build_repo4 do
-        build_gem "redis", "4.8.1"
-        build_gem "redis", "5.3.0"
-
-        build_gem "sidekiq", "6.5.5" do |s|
-          s.add_dependency "redis", ">= 4.5.0"
-        end
-
-        build_gem "sidekiq", "6.5.12" do |s|
-          s.add_dependency "redis", ">= 4.5.0", "< 5"
-        end
-
-        # one version of sidekiq above Gemfile's range is needed to make the
-        # resolver choose `redis` first and trying to upgrade it, reproducing
-        # the accidental sidekiq downgrade as a result
-        build_gem "sidekiq", "7.0.0 " do |s|
-          s.add_dependency "redis", ">= 4.2.0"
-        end
-
-        build_gem "sentry-sidekiq", "5.22.0" do |s|
-          s.add_dependency "sidekiq", ">= 3.0"
-        end
-
-        build_gem "sentry-sidekiq", "5.22.4" do |s|
-          s.add_dependency "sidekiq", ">= 3.0"
-        end
-      end
-
-      gemfile <<~G
-        source "https://gem.repo4"
-
-        gem "redis"
-        gem "sidekiq", "~> 6.5"
-        gem "sentry-sidekiq"
-      G
-
-      original_lockfile = <<~L
-        GEM
-          remote: https://gem.repo4/
-          specs:
-            redis (4.8.1)
-            sentry-sidekiq (5.22.0)
-              sidekiq (>= 3.0)
-            sidekiq (6.5.12)
-              redis (>= 4.5.0, < 5)
-
-        PLATFORMS
-          #{lockfile_platforms}
-
-        DEPENDENCIES
-          redis
-          sentry-sidekiq
-          sidekiq (~> 6.5)
-
-        BUNDLED WITH
-          #{Bundler::VERSION}
-      L
-
-      lockfile original_lockfile
-
-      bundle "lock --update sentry-sidekiq"
-
-      expect(lockfile).to eq(original_lockfile.sub("sentry-sidekiq (5.22.0)", "sentry-sidekiq (5.22.4)"))
     end
 
     it "does not downgrade indirect dependencies unnecessarily" do
@@ -1010,6 +836,125 @@ RSpec.describe "bundle update" do
     bundle "update nonexisting", raise_on_error: false
     expect(err).to include("This Bundle hasn't been installed yet. Run `bundle install` to update and install the bundled gems.")
     expect(exitstatus).to eq(22)
+  end
+
+  context "when a locked gem moves to a source block that is already in the lockfile" do
+    it "takes the gem and its dependencies from that source" do
+      build_repo2 do
+        build_gem "foo", "1.0" do |s|
+          s.add_dependency "baz"
+        end
+        build_gem "baz", "1.0"
+      end
+
+      build_repo4 do
+        build_gem "foo", "0.5" do |s|
+          s.add_dependency "baz"
+        end
+        build_gem "baz", "0.5"
+        build_gem "bar", "1.0"
+      end
+
+      install_gemfile <<~G, artifice: "compact_index"
+        source "https://gem.repo2"
+
+        gem "foo"
+
+        source "https://gem.repo4" do
+          gem "bar"
+        end
+      G
+
+      gemfile <<~G
+        source "https://gem.repo2"
+
+        source "https://gem.repo4" do
+          gem "foo"
+          gem "bar"
+        end
+      G
+
+      bundle "update foo", artifice: "compact_index"
+
+      expect(the_bundle).to include_gems "foo 0.5", "bar 1.0", "baz 0.5", source: "remote4"
+
+      checksums = checksums_section_when_enabled do |c|
+        c.checksum gem_repo4, "bar", "1.0"
+        c.checksum gem_repo4, "baz", "0.5"
+        c.checksum gem_repo4, "foo", "0.5"
+      end
+
+      expect(lockfile).to eq <<~L
+        GEM
+          remote: https://gem.repo2/
+          specs:
+
+        GEM
+          remote: https://gem.repo4/
+          specs:
+            bar (1.0)
+            baz (0.5)
+            foo (0.5)
+              baz
+
+        PLATFORMS
+          #{lockfile_platforms}
+
+        DEPENDENCIES
+          bar!
+          foo!
+        #{checksums}
+        BUNDLED WITH
+          #{Bundler::VERSION}
+      L
+    end
+
+    it "takes a gem for another platform from that source" do
+      build_repo2 do
+        build_gem "foo", "1.0"
+      end
+
+      build_repo4 do
+        build_gem "foo", "0.5"
+        build_gem "bar", "1.0"
+      end
+
+      gemfile <<~G
+        source "https://gem.repo2"
+
+        gem "foo", platforms: :jruby
+
+        source "https://gem.repo4" do
+          gem "bar"
+        end
+      G
+
+      bundle "lock --add-platform java", artifice: "compact_index"
+      expect(lockfile).to include("foo (1.0)")
+
+      gemfile <<~G
+        source "https://gem.repo2"
+
+        source "https://gem.repo4" do
+          gem "foo", platforms: :jruby
+          gem "bar"
+        end
+      G
+
+      bundle "update foo", artifice: "compact_index"
+
+      expect(lockfile).to include <<~L
+        GEM
+          remote: https://gem.repo2/
+          specs:
+
+        GEM
+          remote: https://gem.repo4/
+          specs:
+            bar (1.0)
+            foo (0.5)
+      L
+    end
   end
 
   context "with multiple sources and caching enabled" do

@@ -2,7 +2,7 @@
 
 require "bundler/lockfile_parser"
 
-RSpec.describe Bundler::LockfileParser do
+Bundler::TestCase.describe Bundler::LockfileParser do
   let(:lockfile_contents) { <<~L }
     GIT
       remote: https://github.com/alloy/peiji-san.git
@@ -35,9 +35,9 @@ RSpec.describe Bundler::LockfileParser do
   describe ".sections_in_lockfile" do
     it "returns the attributes" do
       attributes = described_class.sections_in_lockfile(lockfile_contents)
-      expect(attributes).to contain_exactly(
+      expect(attributes.tally).to eq([
         "BUNDLED WITH", "CHECKSUMS", "DEPENDENCIES", "GEM", "GIT", "PLATFORMS", "RUBY VERSION"
-      )
+      ].tally)
     end
   end
 
@@ -51,7 +51,7 @@ RSpec.describe Bundler::LockfileParser do
 
     it "returns the unknown attributes" do
       attributes = described_class.unknown_sections_in_lockfile(lockfile_contents)
-      expect(attributes).to contain_exactly("UNKNOWN ATTR", "UNKNOWN ATTR 2")
+      expect(attributes.tally).to eq(["UNKNOWN ATTR", "UNKNOWN ATTR 2"].tally)
     end
   end
 
@@ -71,9 +71,9 @@ RSpec.describe Bundler::LockfileParser do
       let(:base_version) { nil }
 
       it "returns the same as > 1.0" do
-        expect(subject).to contain_exactly(
+        expect(subject.tally).to eq([
           described_class::BUNDLED, described_class::CHECKSUMS, described_class::CONTENT_ADDRESSES, described_class::RUBY_ABIS, described_class::RUBY, described_class::PLUGIN
-        )
+        ].tally)
       end
     end
 
@@ -81,9 +81,9 @@ RSpec.describe Bundler::LockfileParser do
       let(:base_version) { Gem::Version.create("1.11.0.rc.1") }
 
       it "returns the same as for the release version" do
-        expect(subject).to contain_exactly(
+        expect(subject.tally).to eq([
           described_class::CHECKSUMS, described_class::CONTENT_ADDRESSES, described_class::RUBY_ABIS, described_class::RUBY, described_class::PLUGIN
-        )
+        ].tally)
       end
     end
 
@@ -105,7 +105,7 @@ RSpec.describe Bundler::LockfileParser do
   end
 
   describe "#initialize" do
-    before { allow(Bundler::SharedHelpers).to receive(:find_gemfile).and_return(bundled_app("gems.rb")) }
+    before { ENV["BUNDLE_GEMFILE"] = bundled_app("gems.rb").to_s }
     subject { described_class.new(lockfile_contents) }
 
     let(:sources) do
@@ -451,20 +451,20 @@ RSpec.describe Bundler::LockfileParser do
       let(:lockfile_contents) { "hello world\nlorem ipsum\n" }
 
       it "does not raise, is not valid, and deprecates" do
-        expect(Bundler::SharedHelpers).to receive(:feature_deprecated!).with(
-          /does not appear to be a valid lockfile.*future version of Bundler/m
-        )
-        parser = described_class.new(lockfile_contents)
+        parser = nil
+        ui = record_ui { parser = described_class.new(lockfile_contents) }
+        expect(ui.calls(:warn).map(&:size)).to eq([1])
+        expect(ui.calls(:warn)[0][0]).to match(/does not appear to be a valid lockfile.*future version of Bundler/m)
         expect(parser.valid?).to be(false)
         expect(parser.specs).to eq([])
         expect(parser.dependencies).to eq({})
       end
 
       it "does not raise when strict: true, and still deprecates" do
-        expect(Bundler::SharedHelpers).to receive(:feature_deprecated!).with(
-          /does not appear to be a valid lockfile.*future version of Bundler/m
-        )
-        parser = described_class.new(lockfile_contents, strict: true)
+        parser = nil
+        ui = record_ui { parser = described_class.new(lockfile_contents, strict: true) }
+        expect(ui.calls(:warn).map(&:size)).to eq([1])
+        expect(ui.calls(:warn)[0][0]).to match(/does not appear to be a valid lockfile.*future version of Bundler/m)
         expect(parser.valid?).to be(false)
         expect(parser.specs).to eq([])
         expect(parser.dependencies).to eq({})
@@ -478,20 +478,20 @@ RSpec.describe Bundler::LockfileParser do
       G
 
       it "does not raise, is not valid, and deprecates" do
-        expect(Bundler::SharedHelpers).to receive(:feature_deprecated!).with(
-          /does not appear to be a valid lockfile.*future version of Bundler/m
-        )
-        parser = described_class.new(lockfile_contents)
+        parser = nil
+        ui = record_ui { parser = described_class.new(lockfile_contents) }
+        expect(ui.calls(:warn).map(&:size)).to eq([1])
+        expect(ui.calls(:warn)[0][0]).to match(/does not appear to be a valid lockfile.*future version of Bundler/m)
         expect(parser.valid?).to be(false)
         expect(parser.specs).to eq([])
         expect(parser.dependencies).to eq({})
       end
 
       it "does not raise when strict: true, and still deprecates" do
-        expect(Bundler::SharedHelpers).to receive(:feature_deprecated!).with(
-          /does not appear to be a valid lockfile.*future version of Bundler/m
-        )
-        parser = described_class.new(lockfile_contents, strict: true)
+        parser = nil
+        ui = record_ui { parser = described_class.new(lockfile_contents, strict: true) }
+        expect(ui.calls(:warn).map(&:size)).to eq([1])
+        expect(ui.calls(:warn)[0][0]).to match(/does not appear to be a valid lockfile.*future version of Bundler/m)
         expect(parser.valid?).to be(false)
         expect(parser.specs).to eq([])
         expect(parser.dependencies).to eq({})
@@ -519,7 +519,9 @@ RSpec.describe Bundler::LockfileParser do
 
       it "parses dependencies and specs using a placeholder source" do
         expect(subject.valid?).to be(true)
-        expect(subject.dependencies.keys).to include("private_gem", "peiji-san", "rake")
+        expect(subject.dependencies.keys).to include("private_gem")
+        expect(subject.dependencies.keys).to include("peiji-san")
+        expect(subject.dependencies.keys).to include("rake")
         private_spec = subject.specs.find {|s| s.name == "private_gem" }
         expect(private_spec.version).to eq(v("1.2.3"))
         expect(private_spec.source).to be_a(Bundler::Plugin::UnloadedSource)
@@ -528,16 +530,21 @@ RSpec.describe Bundler::LockfileParser do
 
     context "when lockfile_path is given" do
       it "uses the provided path in error messages instead of looking up Bundler.default_lockfile" do
-        expect(Bundler::SharedHelpers).not_to receive(:relative_lockfile_path)
+        # There is no Gemfile to look the default lockfile up with
+        ENV["BUNDLE_GEMFILE"] = nil
         parser = described_class.new(lockfile_contents, lockfile_path: "custom/path.lock")
         expect(parser.valid?).to be(true)
         rake_spec = parser.specs.last
-        checksums = parser.sources.last.checksum_store.to_lock(rake_spec)
+        checksum_store = parser.sources.last.checksum_store
         expected_checksum = Bundler::Checksum.from_lock(
           "sha256=814828c34f1315d7e7b7e8295184577cc4e969bad6156ac069d02d63f58d82e8",
           "custom/path.lock:20:17"
         )
-        expect(checksums).to eq("#{rake_spec.lock_name} #{expected_checksum.to_lock}")
+        expect(checksum_store.to_lock(rake_spec)).to eq("#{rake_spec.lock_name} #{expected_checksum.to_lock}")
+
+        other_checksum = Bundler::Checksum.from_lock("sha256=#{"c0ffee11" * 8}", "other.lock:1:1")
+        expect { checksum_store.register(rake_spec, other_checksum) }.
+          to raise_error(Bundler::SecurityError, %r{from the lockfile CHECKSUMS at custom/path\.lock:20:17$})
       end
 
       it "raises with the provided path when the lockfile contains merge conflicts" do
@@ -553,7 +560,7 @@ RSpec.describe Bundler::LockfileParser do
 
       it "raises a security error" do
         expect { subject }.to raise_error(Bundler::SecurityError) do |e|
-          expect(e.message).to match <<~MESSAGE
+          expect(e.message).to eq <<~MESSAGE
             Bundler found mismatched checksums. This is a potential security risk.
               rake (10.3.2) #{bad_checksum}
                 from the lockfile CHECKSUMS at #{lockfile_path}:20:17

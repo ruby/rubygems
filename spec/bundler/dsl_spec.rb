@@ -1,11 +1,6 @@
 # frozen_string_literal: true
 
-RSpec.describe Bundler::Dsl do
-  before do
-    @rubygems = double("rubygems")
-    allow(Bundler::Source::Rubygems).to receive(:new) { @rubygems }
-  end
-
+Bundler::TestCase.describe Bundler::Dsl do
   describe "#git_source" do
     it "registers custom hosts" do
       subject.git_source(:example) {|repo_name| "git@git.example.com:#{repo_name}.git" }
@@ -162,38 +157,36 @@ RSpec.describe Bundler::Dsl do
 
   describe "#method_missing" do
     it "raises an error for unknown DSL methods" do
-      expect(Bundler).to receive(:read_file).with(git_root.join("Gemfile").to_s).
-        and_return("unknown")
+      gemfile "unknown"
 
       error_msg = "There was an error parsing `Gemfile`: Undefined local variable or method `unknown' for Gemfile. Bundler cannot continue."
-      expect { subject.eval_gemfile("Gemfile") }.
+      expect { subject.eval_gemfile(bundled_app_gemfile) }.
         to raise_error(Bundler::GemfileError, Regexp.new(error_msg))
     end
   end
 
   describe "#eval_gemfile" do
     it "handles syntax errors with a useful message" do
-      expect(Bundler).to receive(:read_file).with(git_root.join("Gemfile").to_s).and_return("}")
-      expect { subject.eval_gemfile("Gemfile") }.
+      gemfile "}"
+      expect { subject.eval_gemfile(bundled_app_gemfile) }.
         to raise_error(Bundler::GemfileError, /There was an error parsing `Gemfile`: (syntax error, unexpected tSTRING_DEND|(compile error - )?syntax error, unexpected '\}'|.+?unexpected '}', ignoring it\n). Bundler cannot continue./m)
     end
 
     it "distinguishes syntax errors from evaluation errors" do
-      expect(Bundler).to receive(:read_file).with(git_root.join("Gemfile").to_s).and_return(
-        "ruby '2.1.5', :engine => 'ruby', :engine_version => '1.2.4'"
-      )
-      expect { subject.eval_gemfile("Gemfile") }.
+      gemfile "ruby '2.1.5', :engine => 'ruby', :engine_version => '1.2.4'"
+      expect { subject.eval_gemfile(bundled_app_gemfile) }.
         to raise_error(Bundler::GemfileError, /There was an error evaluating `Gemfile`: ruby_version must match the :engine_version for MRI/)
     end
 
     it "populates __dir__ and __FILE__ correctly" do
-      abs_path = git_root.join("../fragment.rb").to_s
-      expect(Bundler).to receive(:read_file).with(abs_path).and_return(<<~RUBY)
+      abs_path = bundled_app("../fragment.rb").to_s
+      File.write(abs_path, <<~RUBY)
         @fragment_dir = __dir__
         @fragment_file = __FILE__
       RUBY
-      subject.eval_gemfile("../fragment.rb")
-      expect(subject.instance_variable_get(:@fragment_dir)).to eq(git_root.dirname.to_s)
+      gemfile 'eval_gemfile "../fragment.rb"'
+      subject.eval_gemfile(bundled_app_gemfile)
+      expect(subject.instance_variable_get(:@fragment_dir)).to eq(bundled_app.dirname.to_s)
       expect(subject.instance_variable_get(:@fragment_file)).to eq(abs_path)
     end
   end
@@ -222,8 +215,8 @@ RSpec.describe Bundler::Dsl do
     end
 
     it "warn for legacy windows platforms" do
-      expect(Bundler::SharedHelpers).to receive(:feature_deprecated!).with(/\APlatform :mswin, :x64_mingw will be removed in the future./)
-      subject.gem("foo", platforms: [:mswin, :jruby, :x64_mingw])
+      ui = record_ui { subject.gem("foo", platforms: [:mswin, :jruby, :x64_mingw]) }
+      expect(ui.calls(:warn)).to eq([["[DEPRECATED] Platform :mswin, :x64_mingw will be removed in the future. Please use platform :windows instead."]])
     end
 
     it "rejects empty gem name" do
@@ -292,10 +285,12 @@ RSpec.describe Bundler::Dsl do
 
   describe "#platforms" do
     it "warn for legacy windows platforms" do
-      expect(Bundler::SharedHelpers).to receive(:feature_deprecated!).with(/\APlatform :mswin64, :mingw will be removed in the future./)
-      subject.platforms(:mswin64, :jruby, :mingw) do
-        subject.gem("foo")
+      ui = record_ui do
+        subject.platforms(:mswin64, :jruby, :mingw) do
+          subject.gem("foo")
+        end
       end
+      expect(ui.calls(:warn)).to eq([["[DEPRECATED] Platform :mswin64, :mingw will be removed in the future. Please use platform :windows instead."]])
     end
   end
 
@@ -311,7 +306,7 @@ RSpec.describe Bundler::Dsl do
         subject.git "https://github.com/rails/rails.git" do
           rails_gems.each {|rails_gem| subject.send :gem, rails_gem }
         end
-        expect(subject.dependencies.map(&:name)).to match_array rails_gems
+        expect(subject.dependencies.map(&:name).tally).to eq(rails_gems.tally)
       end
     end
 
@@ -353,26 +348,19 @@ RSpec.describe Bundler::Dsl do
   describe "#with_source" do
     context "if there was a rubygem source already defined" do
       it "restores it after it's done" do
-        other_source = double("other-source")
-        allow(Bundler::Source::Rubygems).to receive(:new).and_return(other_source)
-        allow(Bundler).to receive(:default_gemfile).and_return(Pathname.new("./Gemfile"))
+        ENV["BUNDLE_GEMFILE"] = bundled_app_gemfile.to_s
 
         subject.source("https://other-source.org") do
           subject.gem("dobry-pies", path: "foo")
           subject.gem("foo")
         end
 
-        expect(subject.dependencies.last.source).to eq(other_source)
+        expect(subject.dependencies.last.source.remotes).to eq([Gem::URI("https://other-source.org/")])
       end
     end
   end
 
   describe "#source with cooldown" do
-    before do
-      allow(@rubygems).to receive(:add_remote)
-      allow(@rubygems).to receive(:remote_cooldowns).and_return({})
-    end
-
     it "accepts a non-negative integer" do
       expect do
         subject.source("https://rubygems.org", cooldown: 7)

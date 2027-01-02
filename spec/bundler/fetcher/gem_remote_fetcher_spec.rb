@@ -4,14 +4,9 @@ require "rubygems/remote_fetcher"
 require "bundler/fetcher/gem_remote_fetcher"
 require_relative "../../support/artifice/helpers/artifice"
 
-RSpec.describe Bundler::Fetcher::GemRemoteFetcher do
+Bundler::TestCase.describe Bundler::Fetcher::GemRemoteFetcher do
   describe "#initialize" do
     context "when ssl_ca_cert setting is not set" do
-      before do
-        allow(Bundler.settings).to receive(:[]).and_call_original
-        allow(Bundler.settings).to receive(:[]).with(:ssl_ca_cert).and_return(nil)
-      end
-
       it "does not append the setting to @cert_files" do
         cert_files = subject.instance_variable_get(:@cert_files)
         gem_cert_files = Gem::Request.get_cert_files
@@ -23,8 +18,7 @@ RSpec.describe Bundler::Fetcher::GemRemoteFetcher do
       let(:ca_cert_path) { "/path/to/ca_cert" }
 
       before do
-        allow(Bundler.settings).to receive(:[]).and_call_original
-        allow(Bundler.settings).to receive(:[]).with(:ssl_ca_cert).and_return(ca_cert_path)
+        Bundler.settings.temporary(ssl_ca_cert: ca_cert_path)
       end
 
       it "appends the setting to @cert_files" do
@@ -42,20 +36,17 @@ RSpec.describe Bundler::Fetcher::GemRemoteFetcher do
       end
 
       require_relative "../../support/artifice/helpers/endpoint"
-      concurrent_ruby_path = Dir[scoped_base_system_gem_path.join("gems/concurrent-ruby-*/lib/concurrent-ruby")].first
-      $LOAD_PATH.unshift(concurrent_ruby_path)
-      require "concurrent-ruby"
 
-      require_rack_test
       responses = []
 
-      latch1 = Concurrent::CountDownLatch.new
-      latch2 = Concurrent::CountDownLatch.new
+      foo_requested = Thread::Queue.new
+      bar_served = Thread::Queue.new
       previous_client = Gem::Request::ConnectionPools.client
       dummy_endpoint = Class.new(Endpoint) do
         get "/foo" do
-          latch2.count_down
-          latch1.wait
+          foo_requested.push(true)
+          # With a single connection, "/bar" can't be served before this gives up
+          bar_served.pop(timeout: 10)
 
           responses << "foo"
         end
@@ -63,7 +54,7 @@ RSpec.describe Bundler::Fetcher::GemRemoteFetcher do
         get "/bar" do
           responses << "bar"
 
-          latch1.count_down
+          bar_served.push(true)
         end
       end
 
@@ -74,7 +65,7 @@ RSpec.describe Bundler::Fetcher::GemRemoteFetcher do
         subject.fetch_path("https://example.org/foo")
       end
       second_request = Thread.new do
-        latch2.wait
+        foo_requested.pop(timeout: 10) || raise("Timed out waiting for the request to /foo")
         subject.fetch_path("https://example.org/bar")
       end
 

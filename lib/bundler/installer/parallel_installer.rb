@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative "../vendored_tsort"
 require_relative "../worker"
 require_relative "gem_installer"
 
@@ -69,11 +70,14 @@ module Bundler
       @specs = all_specs.map {|s| SpecInstallation.new(s) }
       specs_by_name = @specs.to_h {|s| [s.name, s] }
       @specs.each do |spec_install|
-        dependencies = Override.rewrite_dependencies(installer.definition.overrides, spec_install.name, spec_install.spec.dependencies)
+        dependencies = Override.rewrite_dependencies(installer.definition.overrides, spec_install.name, spec_install.spec.runtime_dependencies)
         spec_install.dependencies = dependencies.filter_map do |dep|
-          specs_by_name[dep.name] unless dep.type == :development || dep.name == spec_install.name
+          specs_by_name[dep.name] unless dep.name == spec_install.name
         end
       end
+      # The specs are sorted by the dependencies in the gemspecs, which don't have
+      # the gems that an override adds, but each gem has to come after the ones it waits for.
+      @specs = Gem::TSort.strongly_connected_components(@specs.method(:each), ->(s, &block) { s.dependencies.each(&block) }).flatten
       @specs.each do |spec_install|
         spec_install.state = :installed if skip.include?(spec_install.name)
       end if skip
@@ -83,9 +87,7 @@ module Bundler
 
     def call
       if @rake
-        do_download(@rake, 0)
-        handle_error if @rake.failed?
-        do_install(@rake, 0)
+        download_and_install(@rake)
         Gem::Specification.reset
       end
 
@@ -95,14 +97,27 @@ module Bundler
         install_serially
       end
 
-      handle_error if failed_specs.any?
       @specs
     ensure
       @worker_pool&.stop
       @download_worker_pool&.stop
+      # Bundler does not take the lock that RubyGems holds while it installs a
+      # gem, so wait until none of the workers is installing one.
+      remove_old_failed_builds if @reported_failures
     end
 
     private
+
+    def remove_old_failed_builds
+      require "rubygems/ext/failed_builds"
+
+      gem_home = Bundler.rubygems.gem_dir
+      Gem::Ext::FailedBuilds.prune(gem_home, @reported_failures).each do |full_name|
+        Bundler.ui.info "Removed the files that an earlier failed build of #{full_name} left in #{gem_home}"
+      end
+    rescue LoadError
+      # RubyGems older than 4.2 keeps the files of every failed build
+    end
 
     def failed_specs
       @specs.select(&:failed?)
@@ -114,6 +129,11 @@ module Bundler
         enqueue_specs(installed_specs)
 
         process_specs(installed_specs) until finished_installing?
+        handle_error if failed_specs.any?
+      ensure
+        # When a gem fails, other workers may still be building extensions, and
+        # they return their jobserver slots to the pipe when they finish.
+        @worker_pool&.stop
       end
     end
 
@@ -164,9 +184,16 @@ module Bundler
       until finished_installing?
         raise "failed to find a spec to enqueue while installing serially" unless spec_install = @specs.find(&:ready_to_enqueue?)
         spec_install.state = :enqueued
-        do_download(spec_install, 0)
-        do_install(spec_install, 0) unless spec_install.failed?
+        download_and_install(spec_install)
       end
+
+      handle_error if failed_specs.any?
+    end
+
+    def download_and_install(spec_install)
+      do_download(spec_install, 0)
+      handle_error if spec_install.failed?
+      do_install(spec_install, 0)
     end
 
     def download_worker_pool
@@ -247,7 +274,10 @@ module Bundler
     end
 
     def handle_error
-      errors = failed_specs.map(&:error)
+      # Workers that are still running may add more failures after this
+      failures = failed_specs
+      @reported_failures = failures.map(&:full_name)
+      errors = failures.map(&:error)
       if exception = errors.find {|e| e.is_a?(Bundler::BundlerError) }
         raise exception
       end

@@ -2,7 +2,7 @@
 
 require "bundler/ruby_version"
 
-RSpec.describe "Bundler::RubyVersion and its subclasses" do
+Bundler::TestCase.describe "Bundler::RubyVersion and its subclasses" do
   let(:version)              { "2.0.0" }
   let(:patchlevel)           { "645" }
   let(:engine)               { "jruby" }
@@ -170,9 +170,8 @@ RSpec.describe "Bundler::RubyVersion and its subclasses" do
 
     describe "#host" do
       before do
-        allow(RbConfig::CONFIG).to receive(:[]).with("host_cpu").and_return("x86_64")
-        allow(RbConfig::CONFIG).to receive(:[]).with("host_vendor").and_return("apple")
-        allow(RbConfig::CONFIG).to receive(:[]).with("host_os").and_return("darwin14.5.0")
+        config = { "host_cpu" => "x86_64", "host_vendor" => "apple", "host_os" => "darwin14.5.0" }
+        stub!(RbConfig::CONFIG, :[]) {|key| config.fetch(key) }
       end
 
       it "should return an info string with the host cpu, vendor, and os" do
@@ -180,10 +179,7 @@ RSpec.describe "Bundler::RubyVersion and its subclasses" do
       end
 
       it "memoizes the info string with the host cpu, vendor, and os" do
-        expect(RbConfig::CONFIG).to receive(:[]).with("host_cpu").once.and_call_original
-        expect(RbConfig::CONFIG).to receive(:[]).with("host_vendor").once.and_call_original
-        expect(RbConfig::CONFIG).to receive(:[]).with("host_os").once.and_call_original
-        2.times { ruby_version.host }
+        expect(ruby_version.host).to equal(ruby_version.host)
       end
     end
 
@@ -422,8 +418,7 @@ RSpec.describe "Bundler::RubyVersion and its subclasses" do
       end
 
       it "memoizes the instance of Bundler::RubyVersion" do
-        expect(Bundler::RubyVersion).to receive(:new).once.and_call_original
-        2.times { subject }
+        expect(Bundler::RubyVersion.system).to equal(Bundler::RubyVersion.system)
       end
 
       describe "#version" do
@@ -445,7 +440,7 @@ RSpec.describe "Bundler::RubyVersion and its subclasses" do
       describe "#engine_version" do
         context "engine is ruby" do
           before do
-            allow(Gem).to receive(:ruby_version).and_return(Gem::Version.new("2.2.4"))
+            stub!(Gem, :ruby_version, Gem::Version.new("2.2.4"))
             stub_const("RUBY_ENGINE", "ruby")
           end
 

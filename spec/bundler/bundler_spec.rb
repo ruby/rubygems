@@ -3,7 +3,7 @@
 require "bundler"
 require "tmpdir"
 
-RSpec.describe Bundler do
+Bundler::TestCase.describe Bundler do
   describe "#definition" do
     it "leaves the lockfile unset when explicitly passed nil" do
       gemfile 'source "https://rubygems.org"'
@@ -191,8 +191,7 @@ RSpec.describe Bundler do
             end
           GEMSPEC
         end
-        expect(Bundler.rubygems).to receive(:validate).with have_attributes(name: "validated")
-        subject
+        expect { subject }.to raise_error(Gem::InvalidSpecificationException, /\AThe gemspec at #{Regexp.escape(app_gemspec_path.to_s)} is not valid.*missing value for attribute version/m)
       end
     end
 
@@ -252,7 +251,9 @@ RSpec.describe Bundler do
   describe "configuration" do
     context "disable_shared_gems" do
       it "should unset GEM_PATH with empty string" do
-        expect(Bundler).to receive(:use_system_gems?).and_return(false)
+        ENV["BUNDLE_GEMFILE"] = bundled_app_gemfile.to_s
+        ENV["BUNDLE_PATH"] = "vendor"
+        ENV["GEM_PATH"] = system_gem_path.to_s
         Bundler.send(:configure_gem_path)
         expect(ENV["GEM_PATH"]).to eq ""
       end
@@ -261,7 +262,7 @@ RSpec.describe Bundler do
 
   describe "#bin_path" do
     it "returns the path without creating the directory" do
-      allow(Bundler).to receive(:root).and_return(bundled_app)
+      ENV["BUNDLE_GEMFILE"] = bundled_app_gemfile.to_s
       Bundler.reset_paths!
 
       expect(Bundler.bin_path).to eq(bundled_app("bin"))
@@ -269,12 +270,12 @@ RSpec.describe Bundler do
     end
 
     it "does not touch the filesystem" do
-      allow(Bundler).to receive(:root).and_return(bundled_app)
+      ENV["BUNDLE_GEMFILE"] = bundled_app_gemfile.to_s
       Bundler.reset_paths!
 
-      expect(Bundler).not_to receive(:mkdir_p)
-
+      entries = bundled_app.glob("**/*")
       Bundler.bin_path
+      expect(bundled_app.glob("**/*")).to eq(entries)
     end
   end
 
@@ -285,59 +286,64 @@ RSpec.describe Bundler do
         gem "myrack"
       G
 
-      allow(Bundler).to receive(:root).and_return(bundled_app)
+      ENV["BUNDLE_GEMFILE"] = bundled_app_gemfile.to_s
 
       Bundler.mkdir_p(bundled_app("foo", "bar"))
       expect(bundled_app("foo", "bar")).to exist
     end
   end
 
+  def use_home(path)
+    ENV["HOME"] = path.to_s
+    Gem.clear_paths
+  end
+
   describe "#user_home" do
+    def expect_temporary_home(warning)
+      ui = record_ui { Bundler.user_home }
+      expect(Bundler.user_home).to be_directory
+      expect(Bundler.user_home.dirname).to eq(Pathname(Dir.tmpdir))
+      expect(ui.calls(:warn)).to eq([
+        ["#{warning}\n"],
+        ["Bundler will use `#{Bundler.user_home}' as your home directory temporarily.\n"],
+      ])
+    end
+
     context "home directory is set" do
+      let(:path) { tmp("oggy") }
+
       it "should return the user home" do
-        path = "/home/oggy"
-        allow(Bundler.rubygems).to receive(:user_home).and_return(path)
-        allow(File).to receive(:directory?).with(path).and_return true
-        allow(File).to receive(:writable?).with(path).and_return true
-        expect(Bundler.user_home).to eq(Pathname(path))
+        path.mkpath
+        use_home(path)
+        expect(Bundler.user_home).to eq(path)
       end
 
       context "is not a directory" do
         it "should issue a warning and return a temporary user home" do
-          path = "/home/oggy"
-          allow(Bundler.rubygems).to receive(:user_home).and_return(path)
-          allow(File).to receive(:directory?).with(path).and_return false
-          allow(Bundler).to receive(:tmp).and_return(Pathname.new("/tmp/trulyrandom"))
-          expect(Bundler.ui).to receive(:warn).with("`/home/oggy` is not a directory.\n")
-          expect(Bundler.ui).to receive(:warn).with("Bundler will use `/tmp/trulyrandom' as your home directory temporarily.\n")
-          expect(Bundler.user_home).to eq(Pathname("/tmp/trulyrandom"))
+          FileUtils.touch(path)
+          use_home(path)
+          expect_temporary_home("`#{path}` is not a directory.")
         end
       end
 
-      context "is not writable" do
-        let(:path) { "/home/oggy" }
-        let(:dotbundle) { "/home/oggy/.bundle" }
+      context "is not writable", :permissions do
+        before do
+          path.mkpath
+          use_home(path)
+        end
+
+        after { path.chmod(0o755) if path.exist? }
 
         it "should issue a warning and return a temporary user home" do
-          allow(Bundler.rubygems).to receive(:user_home).and_return(path)
-          allow(File).to receive(:directory?).with(path).and_return true
-          allow(File).to receive(:writable?).and_call_original
-          allow(File).to receive(:writable?).with(path).and_return false
-          allow(File).to receive(:directory?).with(dotbundle).and_return false
-          allow(Bundler).to receive(:tmp).and_return(Pathname.new("/tmp/trulyrandom"))
-          expect(Bundler.ui).to receive(:warn).with("`/home/oggy` is not writable.\n")
-          expect(Bundler.ui).to receive(:warn).with("Bundler will use `/tmp/trulyrandom' as your home directory temporarily.\n")
-          expect(Bundler.user_home).to eq(Pathname("/tmp/trulyrandom"))
+          path.chmod(0o555)
+          expect_temporary_home("`#{path}` is not writable.")
         end
 
         context ".bundle exists and have correct permissions" do
           it "should return the user home" do
-            allow(Bundler.rubygems).to receive(:user_home).and_return(path)
-            allow(File).to receive(:directory?).with(path).and_return true
-            allow(File).to receive(:writable?).with(path).and_return false
-            allow(File).to receive(:directory?).with(dotbundle).and_return true
-            allow(File).to receive(:writable?).with(dotbundle).and_return true
-            expect(Bundler.user_home).to eq(Pathname(path))
+            path.join(".bundle").mkpath
+            path.chmod(0o555)
+            expect(Bundler.user_home).to eq(path)
           end
         end
       end
@@ -345,11 +351,8 @@ RSpec.describe Bundler do
 
     context "home directory is not set" do
       it "should issue warning and return a temporary user home" do
-        allow(Bundler.rubygems).to receive(:user_home).and_return(nil)
-        allow(Bundler).to receive(:tmp).and_return(Pathname.new("/tmp/trulyrandom"))
-        expect(Bundler.ui).to receive(:warn).with("Your home directory is not set.\n")
-        expect(Bundler.ui).to receive(:warn).with("Bundler will use `/tmp/trulyrandom' as your home directory temporarily.\n")
-        expect(Bundler.user_home).to eq(Pathname("/tmp/trulyrandom"))
+        stub!(Bundler.rubygems, :user_home, nil)
+        expect_temporary_home("Your home directory is not set.")
       end
     end
   end
@@ -374,10 +377,6 @@ RSpec.describe Bundler do
     let(:bundle_user_plugin_custom)  { xdg_data_home.join("bundle").join("plugin") }
 
     describe "#user_bundle_path" do
-      before do
-        allow(Bundler.rubygems).to receive(:user_home).and_return(home_path)
-      end
-
       it "should use the default home path" do
         expect(Bundler.user_bundle_path).to           eq(bundle_user_home_default)
         expect(Bundler.user_bundle_path("home")).to   eq(bundle_user_home_default)
@@ -389,13 +388,16 @@ RSpec.describe Bundler do
 
       it "should use custom home path as root for other paths" do
         ENV["BUNDLE_USER_HOME"] = bundle_user_home_custom.to_s
-        allow(Bundler.rubygems).to receive(:user_home).and_raise
-        expect(Bundler.user_bundle_path).to           eq(bundle_user_home_custom)
-        expect(Bundler.user_bundle_path("home")).to   eq(bundle_user_home_custom)
-        expect(Bundler.user_bundle_path("cache")).to  eq(bundle_user_home_custom.join("cache"))
-        expect(Bundler.user_cache).to                 eq(bundle_user_home_custom.join("cache"))
-        expect(Bundler.user_bundle_path("config")).to eq(bundle_user_home_custom.join("config"))
-        expect(Bundler.user_bundle_path("plugin")).to eq(bundle_user_home_custom.join("plugin"))
+        use_home(tmp("missing"))
+        ui = record_ui do
+          expect(Bundler.user_bundle_path).to           eq(bundle_user_home_custom)
+          expect(Bundler.user_bundle_path("home")).to   eq(bundle_user_home_custom)
+          expect(Bundler.user_bundle_path("cache")).to  eq(bundle_user_home_custom.join("cache"))
+          expect(Bundler.user_cache).to                 eq(bundle_user_home_custom.join("cache"))
+          expect(Bundler.user_bundle_path("config")).to eq(bundle_user_home_custom.join("config"))
+          expect(Bundler.user_bundle_path("plugin")).to eq(bundle_user_home_custom.join("plugin"))
+        end
+        expect(ui.calls(:warn)).to be_empty
       end
 
       it "should use all custom paths, except home" do

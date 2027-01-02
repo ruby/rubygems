@@ -1,27 +1,35 @@
 # frozen_string_literal: true
 
-RSpec.describe Bundler::Source do
+Bundler::TestCase.describe Bundler::Source do
   class ExampleSource < Bundler::Source
+    attr_accessor :specs
   end
 
   subject { ExampleSource.new }
 
   describe "#unmet_deps" do
-    let(:specs) { double(:specs) }
-    let(:unmet_dependency_names) { double(:unmet_dependency_names) }
+    let(:specs) do
+      build_index do
+        gem "myrack", "1.0"
+        gem "rails", "7.0" do
+          dep "myrack", ">= 0"
+          dep "activesupport", ">= 0"
+        end
+      end
+    end
 
     before do
-      allow(subject).to receive(:specs).and_return(specs)
-      allow(specs).to receive(:unmet_dependency_names).and_return(unmet_dependency_names)
+      subject.specs = specs
     end
 
     it "should return the names of unmet dependencies" do
-      expect(subject.unmet_deps).to eq(unmet_dependency_names)
+      expect(subject.unmet_deps).to eq(["activesupport"])
     end
   end
 
   describe "#version_message" do
-    let(:spec) { double(:spec, name: "nokogiri", version: ">= 1.6", platform: Gem::Platform::RUBY) }
+    let(:gem_struct) { Struct.new(:name, :version, :platform) }
+    let(:spec) { gem_struct.new("nokogiri", ">= 1.6", Gem::Platform::RUBY) }
 
     shared_examples_for "the lockfile specs are not relevant" do
       it "should return a string with the spec name and version" do
@@ -32,23 +40,23 @@ RSpec.describe Bundler::Source do
     context "when there are locked gems" do
       context "that contain the relevant gem spec" do
         context "without a version" do
-          let(:locked_gem) { double(:locked_gem, name: "nokogiri", version: nil) }
+          let(:locked_gem) { gem_struct.new("nokogiri", nil, Gem::Platform::RUBY) }
 
           it_behaves_like "the lockfile specs are not relevant"
         end
 
         context "with the same version" do
-          let(:locked_gem) { double(:locked_gem, name: "nokogiri", version: ">= 1.6") }
+          let(:locked_gem) { gem_struct.new("nokogiri", ">= 1.6", Gem::Platform::RUBY) }
 
           it_behaves_like "the lockfile specs are not relevant"
         end
 
         context "with a different version" do
-          let(:locked_gem) { double(:locked_gem, name: "nokogiri", version: "< 1.5") }
+          let(:locked_gem) { gem_struct.new("nokogiri", "< 1.5", Gem::Platform::RUBY) }
 
           context "with color", :no_color_tty do
             before do
-              allow($stdout).to receive(:tty?).and_return(true)
+              stub!($stdout, :tty?, true)
             end
 
             it "should return a string with the spec name and version and locked spec version" do
@@ -70,12 +78,12 @@ RSpec.describe Bundler::Source do
         end
 
         context "with a more recent version" do
-          let(:spec) { double(:spec, name: "nokogiri", version: "1.6.1", platform: Gem::Platform::RUBY) }
-          let(:locked_gem) { double(:locked_gem, name: "nokogiri", version: "1.7.0") }
+          let(:spec) { gem_struct.new("nokogiri", "1.6.1", Gem::Platform::RUBY) }
+          let(:locked_gem) { gem_struct.new("nokogiri", "1.7.0", Gem::Platform::RUBY) }
 
           context "with color", :no_color_tty do
             before do
-              allow($stdout).to receive(:tty?).and_return(true)
+              stub!($stdout, :tty?, true)
             end
 
             it "should return a string with the locked spec version in yellow" do
@@ -97,12 +105,12 @@ RSpec.describe Bundler::Source do
         end
 
         context "with an older version" do
-          let(:spec) { double(:spec, name: "nokogiri", version: "1.7.1", platform: Gem::Platform::RUBY) }
-          let(:locked_gem) { double(:locked_gem, name: "nokogiri", version: "1.7.0") }
+          let(:spec) { gem_struct.new("nokogiri", "1.7.1", Gem::Platform::RUBY) }
+          let(:locked_gem) { gem_struct.new("nokogiri", "1.7.0", Gem::Platform::RUBY) }
 
           context "with color", :no_color_tty do
             before do
-              allow($stdout).to receive(:tty?).and_return(true)
+              stub!($stdout, :tty?, true)
             end
 
             it "should return a string with the locked spec version in green" do
@@ -128,7 +136,7 @@ RSpec.describe Bundler::Source do
 
   describe "#can_lock?" do
     context "when the passed spec's source is equivalent" do
-      let(:spec) { double(:spec, source: subject) }
+      let(:spec) { Gem::Specification.new("foo", "1.0") {|s| s.source = subject } }
 
       it "should return true" do
         expect(subject.can_lock?(spec)).to be_truthy
@@ -136,7 +144,7 @@ RSpec.describe Bundler::Source do
     end
 
     context "when the passed spec's source is not equivalent" do
-      let(:spec) { double(:spec, source: double(:other_source)) }
+      let(:spec) { Gem::Specification.new("foo", "1.0") {|s| s.source = ExampleSource.new } }
 
       it "should return false" do
         expect(subject.can_lock?(spec)).to be_falsey
@@ -154,7 +162,7 @@ RSpec.describe Bundler::Source do
     end
 
     context "when the passed source is not equivalent" do
-      let(:source) { double(:source) }
+      let(:source) { ExampleSource.new }
 
       it "should return false" do
         expect(subject).to_not include(source)

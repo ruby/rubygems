@@ -1,10 +1,10 @@
 # frozen_string_literal: true
 
-RSpec.describe Bundler::Resolver do
+Bundler::TestCase.describe Bundler::Resolver do
   let(:resolver) { described_class.allocate }
 
   def remote(cooldown:)
-    instance_double(Bundler::Source::Rubygems::Remote, effective_cooldown: cooldown)
+    Struct.new(:effective_cooldown).new(cooldown)
   end
 
   def spec(created_at:, remote:, name: "myrack", version: "1.0.0")

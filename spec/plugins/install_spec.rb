@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-RSpec.describe "bundler plugin install" do
+Bundler::TestCase.describe "bundler plugin install" do
   before do
     build_repo2 do
       build_plugin "foo"
@@ -130,7 +130,7 @@ RSpec.describe "bundler plugin install" do
     expect(err).to include("You cannot specify `--branch` and `--ref` at the same time.")
   end
 
-  it "works with different load paths" do
+  it "works with different load paths", :subprocess do
     build_repo2 do
       build_plugin "testing" do |s|
         s.write "plugins.rb", <<-RUBY
@@ -244,7 +244,6 @@ RSpec.describe "bundler plugin install" do
     end
 
     it "installs from a relative path source when inside an app" do
-      allow(Bundler::SharedHelpers).to receive(:find_gemfile).and_return(bundled_app_gemfile)
       gemfile ""
 
       build_lib "ga-plugin" do |s|
@@ -284,13 +283,36 @@ RSpec.describe "bundler plugin install" do
 
       plugin_should_be_installed("path_plugin", "foo")
     end
+
+    it "does not delete the source directory when the plugin fails to load" do
+      build_lib "path_plugin" do |s|
+        s.write "plugins.rb", "raise 'boom'"
+      end
+      path = lib_path("path_plugin-1.0")
+
+      bundle "plugin install path_plugin --path #{path}", raise_on_error: false
+
+      expect(err).to include("boom")
+      expect(path).to be_a_directory
+      expect(path.join("plugins.rb")).to be_file
+      plugin_should_not_be_installed("path_plugin")
+    end
+
+    it "does not delete a source directory inside the plugin root when the plugin fails to load" do
+      path = home(".bundle", "plugin", "path_plugin")
+      build_lib "path_plugin", path: path do |s|
+        s.write "plugins.rb", "raise 'boom'"
+      end
+
+      bundle "plugin install path_plugin --path #{path}", raise_on_error: false
+
+      expect(err).to include("Failed to install plugin `path_plugin`")
+      expect(path.join("plugins.rb")).to be_file
+      plugin_should_not_be_installed("path_plugin")
+    end
   end
 
   context "Gemfile eval" do
-    before do
-      allow(Bundler::SharedHelpers).to receive(:find_gemfile).and_return(bundled_app_gemfile)
-    end
-
     it "installs plugins listed in gemfile" do
       gemfile <<-G
         source 'https://gem.repo2'
@@ -405,6 +427,7 @@ RSpec.describe "bundler plugin install" do
 
       bundle "install"
 
+      ENV["BUNDLE_GEMFILE"] = bundled_app_gemfile.to_s
       expected = system_gem_path("gems", "foo-2.0.0", "lib").to_s
       expect(Bundler::Plugin.index.load_paths("foo")).to eq([expected])
     end
@@ -810,14 +833,13 @@ RSpec.describe "bundler plugin install" do
 
       ruby code, artifice: "compact_index", env: { "BUNDLER_VERSION" => Bundler::VERSION }
 
-      allow(Bundler::SharedHelpers).to receive(:find_gemfile).and_return(bundled_app_gemfile)
+      ENV["BUNDLE_GEMFILE"] = bundled_app_gemfile.to_s
       plugin_should_be_installed("foo")
     end
   end
 
   describe "local plugin" do
     it "is installed when inside an app" do
-      allow(Bundler::SharedHelpers).to receive(:find_gemfile).and_return(bundled_app_gemfile)
       gemfile ""
       bundle "plugin install foo --source https://gem.repo2"
 
