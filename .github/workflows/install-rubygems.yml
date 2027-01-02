@@ -25,6 +25,7 @@ jobs:
           - { name: "3.2", value: 3.2.11 }
           - { name: "3.3", value: 3.3.11 }
           - { name: "3.4", value: 3.4.9 }
+          - { name: "4.1", value: 4.1.0 }
           - { name: jruby, value: jruby-10.1.2.0 }
           - { name: truffleruby, value: truffleruby-34.0.1 }
         openssl:
@@ -35,7 +36,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup ruby
-        uses: ruby/setup-ruby@14594264cd68ce8a2345dd349bc3d138a4ef85c8 # v1.327.0
+        uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           ruby-version: ${{ matrix.ruby.value }}
           bundler: none
@@ -128,13 +129,14 @@ jobs:
           - { name: "3.2", value: 3.2.11 }
           - { name: "3.3", value: 3.3.11 }
           - { name: "3.4", value: 3.4.9 }
+          - { name: "4.1", value: 4.1.0 }
           - { name: jruby, value: jruby-10.1.2.0, rails-args: --skip-webpack-install }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Setup ruby
-        uses: ruby/setup-ruby@14594264cd68ce8a2345dd349bc3d138a4ef85c8 # v1.327.0
+        uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           ruby-version: ${{ matrix.ruby.value }}
           bundler: none
@@ -177,7 +179,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup original ruby
-        uses: ruby/setup-ruby@14594264cd68ce8a2345dd349bc3d138a4ef85c8 # v1.327.0
+        uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           ruby-version: 3.2
           bundler: none
@@ -190,7 +192,7 @@ jobs:
           GEM_HOME: bar
           GEM_PATH: bar
       - name: Setup final ruby
-        uses: ruby/setup-ruby@14594264cd68ce8a2345dd349bc3d138a4ef85c8 # v1.327.0
+        uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           ruby-version: 3.3
           bundler: none
@@ -213,13 +215,14 @@ jobs:
           - { name: "3.2", value: 3.2.11 }
           - { name: "3.3", value: 3.3.11 }
           - { name: "3.4", value: 3.4.9 }
+          - { name: "4.1", value: 4.1.0 }
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Setup ruby
-        uses: ruby/setup-ruby@14594264cd68ce8a2345dd349bc3d138a4ef85c8 # v1.327.0
+        uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           ruby-version: ${{ matrix.ruby.value }}
           bundler: none

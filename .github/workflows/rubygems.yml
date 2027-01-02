@@ -35,6 +35,7 @@ jobs:
           - { name: "3.3", value: 3.3.11 }
           - { name: "3.4", value: 3.4.9 }
           - { name: "4.0", value: 4.0.5 }
+          - { name: "4.1", value: 4.1.0 }
 
         include:
           # Regression coverage for the Intel architecture with the latest Ruby only
@@ -71,7 +72,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup ruby
-        uses: ruby/setup-ruby@14594264cd68ce8a2345dd349bc3d138a4ef85c8 # v1.327.0
+        uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           ruby-version: ${{ matrix.ruby.value }}
           bundler: none
@@ -130,7 +131,7 @@ jobs:
           make install
 
       - name: Setup ruby
-        uses: ruby/setup-ruby@14594264cd68ce8a2345dd349bc3d138a4ef85c8 # v1.327.0
+        uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           ruby-version: 4.0.5
           bundler: none

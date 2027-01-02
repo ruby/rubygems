@@ -33,12 +33,14 @@ jobs:
           - { name: ruby-3.3, value: 3.3.11 }
           - { name: ruby-3.4, value: 3.4.9 }
           - { name: ruby-4.0, value: 4.0.5 }
+          - { name: ruby-4.1, value: 4.1.0 }
 
         include:
           - { os: { name: macOS, value: macos-26 }, ruby: { name: ruby-3.2, value: 3.2.11 }, timeout: 90 }
           - { os: { name: macOS, value: macos-26 }, ruby: { name: ruby-3.3, value: 3.3.11 }, timeout: 90 }
           - { os: { name: macOS, value: macos-26 }, ruby: { name: ruby-3.4, value: 3.4.9 }, timeout: 90 }
           - { os: { name: macOS, value: macos-26 }, ruby: { name: ruby-4.0, value: 4.0.5 }, timeout: 90 }
+          - { os: { name: macOS, value: macos-26 }, ruby: { name: ruby-4.1, value: 4.1.0 }, timeout: 90 }
 
           # Regression coverage for the Intel architecture with the latest Ruby only.
           # Split across runners using the test shards to keep each run reasonable.
@@ -60,6 +62,10 @@ jobs:
           - { os: { name: Windows, value: windows-2025 }, ruby: { name: ruby-4.0, value: 4.0.5 }, timeout: 150, shard: b }
           - { os: { name: Windows, value: windows-2025 }, ruby: { name: ruby-4.0, value: 4.0.5 }, timeout: 150, shard: c }
           - { os: { name: Windows, value: windows-2025 }, ruby: { name: ruby-4.0, value: 4.0.5 }, timeout: 150, shard: d }
+          - { os: { name: Windows, value: windows-2025 }, ruby: { name: ruby-4.1, value: 4.1.0 }, timeout: 150, shard: a }
+          - { os: { name: Windows, value: windows-2025 }, ruby: { name: ruby-4.1, value: 4.1.0 }, timeout: 150, shard: b }
+          - { os: { name: Windows, value: windows-2025 }, ruby: { name: ruby-4.1, value: 4.1.0 }, timeout: 150, shard: c }
+          - { os: { name: Windows, value: windows-2025 }, ruby: { name: ruby-4.1, value: 4.1.0 }, timeout: 150, shard: d }
 
           - { os: { name: Ubuntu, value: ubuntu-24.04 }, ruby: { name: jruby, value: jruby-10.1.2.0 } }
           - { os: { name: macOS, value: macos-26 }, ruby: { name: jruby, value: jruby-10.1.2.0 } }
@@ -82,7 +88,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup ruby
-        uses: ruby/setup-ruby@14594264cd68ce8a2345dd349bc3d138a4ef85c8 # v1.327.0
+        uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           ruby-version: ${{ matrix.ruby.value }}
           bundler: none
