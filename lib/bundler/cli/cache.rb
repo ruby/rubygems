@@ -15,7 +15,7 @@ module Bundler
       install
 
       Bundler.settings.temporary(cache_all_platforms: options["all-platforms"]) do
-        Bundler.load.cache
+        Bundler.load.cache(nil, false, fetch_bundler: true)
       end
 
       Bundler::CLI::Common.prune

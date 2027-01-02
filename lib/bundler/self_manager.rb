@@ -6,28 +6,24 @@ module Bundler
   # by an application.
   #
   class SelfManager
-    def restart_with_locked_bundler_if_needed
+    def restart_with_locked_bundler_if_needed(from_cache: false)
       restart_version = find_restart_version
-      return unless restart_version && installed?(restart_version)
+      return unless restart_version
 
-      restart_with(restart_version)
+      if installed?(restart_version)
+        restart_with(restart_version)
+      elsif from_cache && (spec = cached_spec(restart_version))
+        announce_install(restart_version)
+        install_and_restart_with(restart_version, spec)
+      end
     end
 
     def install_locked_bundler_and_restart_with_it_if_needed
       restart_version = find_restart_version
       return unless restart_version
 
-      if restart_version == lockfile_version
-        Bundler.ui.info \
-          "Bundler #{current_version} is running, but your lockfile was generated with #{lockfile_version}. " \
-          "Installing Bundler #{lockfile_version} and restarting using that version."
-      else
-        Bundler.ui.info \
-          "Bundler #{current_version} is running, but your configuration was #{restart_version}. " \
-          "Installing Bundler #{restart_version} and restarting using that version."
-      end
-
-      install_and_restart_with(restart_version)
+      announce_install(restart_version)
+      install_and_restart_with(restart_version, cached_spec(restart_version))
     end
 
     def update_bundler_and_restart_with_it_if_needed(target, pre: false)
@@ -43,11 +39,53 @@ module Bundler
       restart_with(version)
     end
 
+    # Reads the file directly, because walking the index can take many minutes
+    # when the network drops the requests.
+    def fetch_gem(version)
+      remote = Source::Rubygems::Remote.new(Gem::URI("https://rubygems.org/"))
+      Fetcher.new(remote).fetch_gem("bundler-#{version}.gem")
+    end
+
+    def cached_gem_path(version, cache_path = Bundler.app_cache)
+      SharedHelpers.glob_files_in_dir("bundler-*.gem", cache_path.to_s).find do |path|
+        file_version = File.basename(path, ".gem").delete_prefix("bundler-")
+        Gem::Version.correct?(file_version) && Gem::Version.new(file_version) == version
+      end
+    end
+
+    # Reads the spec of a bundler .gem file, checking the file against the
+    # lockfile like any other gem.
+    def verified_spec(path, version)
+      spec = Bundler.rubygems.spec_from_gem(path)
+      unless spec.name == "bundler" && spec.version == version && spec.platform == Gem::Platform::RUBY
+        raise InstallError, "#{path} contains #{spec.full_name} instead of bundler-#{version}"
+      end
+      return spec unless Bundler.default_lockfile.file?
+
+      locked = LockfileParser.new(Bundler.read_file(Bundler.default_lockfile))
+      # 4.1.0 and 4.1.0.0 are equal, so look the checksum up as the lockfile spells it.
+      version = locked.bundler_version if locked.bundler_version == version
+      name_tuple = Gem::NameTuple.new("bundler", version, Gem::Platform::RUBY)
+      locked.metadata_source.checksum_store.register(name_tuple, Checksum.from_gem_package(Gem::Package.new(path)))
+      spec
+    end
+
     private
 
-    def install_and_restart_with(version)
-      requirement = Gem::Requirement.new(version)
-      spec = find_latest_matching_spec(requirement)
+    def announce_install(restart_version)
+      if restart_version == lockfile_version
+        Bundler.ui.info \
+          "Bundler #{current_version} is running, but your lockfile was generated with #{lockfile_version}. " \
+          "Installing Bundler #{lockfile_version} and restarting using that version."
+      else
+        Bundler.ui.info \
+          "Bundler #{current_version} is running, but your configuration was #{restart_version}. " \
+          "Installing Bundler #{restart_version} and restarting using that version."
+      end
+    end
+
+    def install_and_restart_with(version, spec = nil)
+      spec ||= find_latest_matching_spec(Gem::Requirement.new(version))
 
       if spec.nil?
         Bundler.ui.warn "Your lockfile is locked to a version of bundler (#{lockfile_version}) that doesn't exist at https://rubygems.org/. Going on using #{current_version}"
@@ -126,6 +164,23 @@ module Bundler
 
     def local_specs
       @local_specs ||= Bundler::Source::Rubygems.new("allow_local" => true).specs.select {|spec| spec.name == "bundler" }
+    end
+
+    # `bundle cache` stores the locked bundler in vendor/cache, so that an
+    # offline machine can switch to it. Read only that file, not every gem
+    # there.
+    def cached_spec(version)
+      return unless path = cached_gem_path(version)
+
+      spec = verified_spec(path, version)
+      return unless spec.matches_current_metadata?
+
+      source = Bundler::Source::Rubygems.new("allow_local" => true)
+      source.cached!
+      # The source looks for the file again, and could find another one.
+      source.checksum_store.register(spec, Checksum.from_gem_package(Gem::Package.new(path)))
+      spec.source = source
+      spec
     end
 
     def remote_specs
