@@ -46,8 +46,13 @@ def gemfile(force_latest_compatible = false, options = {}, &gemfile)
   old_gemfile = ENV["BUNDLE_GEMFILE"]
   old_lockfile = ENV["BUNDLE_LOCKFILE"]
   cooldown = ENV["BUNDLE_COOLDOWN"]
+  user_paths = ENV.slice("BUNDLE_USER_HOME", "BUNDLE_USER_CACHE", "BUNDLE_USER_CONFIG", "BUNDLE_USER_PLUGIN")
 
   Bundler.unbundle_env!
+
+  # These locate the user's own files and aren't tied to a surrounding bundle
+  # An empty value stays out, because it would put the files in the current directory.
+  ENV.update(user_paths.reject {|_, path| path.empty? })
 
   # The cooldown isn't tied to a surrounding bundle, so it applies to this and any later inline gemfile
   # An unusable value stays out, because it would hide a cooldown set in a config file.
