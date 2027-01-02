@@ -17,7 +17,9 @@ module Bundler
       Bundler::CLI::Common.configure_cooldown(options)
 
       validate_options!
+      previous_locked_gems = Bundler.definition.locked_gems
       inject_dependencies
+      output_downgrade_notes(previous_locked_gems) if previous_locked_gems
       perform_bundle_install unless options["skip-install"]
     end
 
@@ -35,6 +37,14 @@ module Bundler
         conservative_versioning: options[:version].nil?, # Perform conservative versioning only when version is not specified
         pessimistic: options[:pessimistic],
         strict: options[:strict])
+    end
+
+    def output_downgrade_notes(previous_locked_gems)
+      definition = Bundler.definition
+      return unless definition.locked_gems
+
+      require_relative "downgrade_notes"
+      CLI::DowngradeNotes.new(previous_locked_gems.specs, definition.locked_gems.specs, definition).output
     end
 
     def validate_options!

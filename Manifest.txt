@@ -33,6 +33,7 @@ lib/bundler/cli/console.rb
 lib/bundler/cli/doctor.rb
 lib/bundler/cli/doctor/diagnose.rb
 lib/bundler/cli/doctor/ssl.rb
+lib/bundler/cli/downgrade_notes.rb
 lib/bundler/cli/exec.rb
 lib/bundler/cli/fund.rb
 lib/bundler/cli/gem.rb

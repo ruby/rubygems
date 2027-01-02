@@ -65,6 +65,7 @@ module Bundler
 
       Bundler::CLI::Common.output_post_install_messages installer.post_install_messages
       Bundler::CLI::Common.output_cooldown_skipped_summary(definition)
+      output_downgrade_notes(definition)
 
       if CLI::Common.clean_after_install?
         require_relative "clean"
@@ -95,6 +96,13 @@ module Bundler
     def gems_installed_for(definition)
       count = definition.specs.count {|spec| spec.name != "bundler" }
       "#{count} #{count == 1 ? "gem" : "gems"} now installed"
+    end
+
+    def output_downgrade_notes(definition)
+      return unless definition.locked_gems
+
+      require_relative "downgrade_notes"
+      CLI::DowngradeNotes.new(definition.locked_gems.specs, definition.resolve, definition).output
     end
 
     def check_trust_policy
