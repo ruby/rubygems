@@ -192,10 +192,7 @@ module Bundler
 
     def download_and_install(spec_install)
       do_download(spec_install, 0)
-      if spec_install.failed?
-        Plugin.hook(Plugin::Events::GEM_AFTER_INSTALL, spec_install)
-        handle_error
-      end
+      handle_error if spec_install.failed?
       do_install(spec_install, 0)
     end
 
@@ -227,6 +224,7 @@ module Bundler
       else
         spec_install.error = "#{message}\n\n#{require_tree_for_spec(spec_install.spec)}"
         spec_install.state = :failed
+        Plugin.hook(Plugin::Events::GEM_AFTER_INSTALL, spec_install)
       end
 
       spec_install

@@ -121,6 +121,22 @@ Bundler::TestCase.describe "hook plugins" do
 
       expect(out).to include("installed gem a : failed").once
     end
+
+    [1, 2].each do |jobs|
+      it "runs once for a rubygem whose download fails with #{jobs} jobs" do
+        build_repo4 do
+          build_gem "a"
+        end
+        gem_repo4("gems", "a-1.0.gem").open("w") {|f| f << "<html></html>" }
+
+        install_gemfile <<-G, jobs: jobs, raise_on_error: false
+          source "https://gem.repo4"
+          gem "a"
+        G
+
+        expect(out.scan("installed gem a : failed").size).to eq(1)
+      end
+    end
   end
 
   context "before-require-all hook" do
